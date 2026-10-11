@@ -1,0 +1,45 @@
+package com.bido.mytasks.data
+
+import android.content.Context
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+class Repository(context: Context) {
+    private val db = AppDatabase.get(context)
+    private val prefs = context.applicationContext.getSharedPreferences("stats", Context.MODE_PRIVATE)
+
+    val tasks: Flow<List<TaskItem>> = db.tasks().observeAll()
+    val categories: Flow<List<Category>> = db.categories().observeAll()
+
+    // The all-time counter lives outside the tasks table so deleting a finished task never lowers it.
+    private val _allTimeDone = MutableStateFlow(prefs.getInt(KEY_ALL_TIME, 0))
+    val allTimeDone: StateFlow<Int> = _allTimeDone
+
+    /** Returns the id of the category with this name, creating it if it is new (case-insensitive match). */
+    private suspend fun categoryId(name: String): Long {
+        val clean = name.trim()
+        db.categories().findByName(clean)?.let { return it.id }
+        return db.categories().insert(Category(name = clean))
+    }
+
+    suspend fun addTask(title: String, dueDay: Long, existingCategoryId: Long?, newCategory: String) {
+        val catId = if (newCategory.isNotBlank()) categoryId(newCategory) else existingCategoryId
+        db.tasks().insert(Task(title = title.trim(), dueDay = dueDay, categoryId = catId))
+    }
+
+    suspend fun setDone(id: Long, done: Boolean, today: Long) {
+        val task = db.tasks().get(id) ?: return
+        if (task.done == done) return
+        db.tasks().update(task.copy(done = done, completedDay = if (done) today else null))
+        val next = (_allTimeDone.value + if (done) 1 else -1).coerceAtLeast(0)
+        _allTimeDone.value = next
+        prefs.edit().putInt(KEY_ALL_TIME, next).apply()
+    }
+
+    suspend fun delete(id: Long) = db.tasks().delete(id)
+
+    private companion object {
+        const val KEY_ALL_TIME = "all_time_done"
+    }
+}
