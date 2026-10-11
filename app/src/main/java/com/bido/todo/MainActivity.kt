@@ -1,4 +1,4 @@
-package com.bido.mytasks
+package com.bido.todo
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -8,8 +8,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.bido.mytasks.ui.MainScreen
-import com.bido.mytasks.ui.MainViewModel
+import com.bido.todo.ui.MainScreen
+import com.bido.todo.ui.MainViewModel
 
 private val Colors = lightColorScheme(
     primary = Color(0xFF3F51B5),

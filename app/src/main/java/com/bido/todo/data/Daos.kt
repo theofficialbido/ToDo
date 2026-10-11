@@ -1,4 +1,4 @@
-package com.bido.mytasks.data
+package com.bido.todo.data
 
 import androidx.room.Dao
 import androidx.room.Insert

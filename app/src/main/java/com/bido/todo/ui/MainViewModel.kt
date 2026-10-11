@@ -1,14 +1,14 @@
-package com.bido.mytasks.ui
+package com.bido.todo.ui
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.bido.mytasks.data.BannerStats
-import com.bido.mytasks.data.Category
-import com.bido.mytasks.data.Repository
-import com.bido.mytasks.data.TaskGroups
-import com.bido.mytasks.data.computeStats
-import com.bido.mytasks.data.groupTasks
+import com.bido.todo.data.BannerStats
+import com.bido.todo.data.Category
+import com.bido.todo.data.Repository
+import com.bido.todo.data.TaskGroups
+import com.bido.todo.data.computeStats
+import com.bido.todo.data.groupTasks
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow

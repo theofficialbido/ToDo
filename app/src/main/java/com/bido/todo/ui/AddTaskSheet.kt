@@ -1,4 +1,4 @@
-package com.bido.mytasks.ui
+package com.bido.todo.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,7 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.bido.mytasks.data.Category
+import com.bido.todo.data.Category
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset

@@ -6,11 +6,11 @@ plugins {
 }
 
 android {
-    namespace = "com.bido.mytasks"
+    namespace = "com.bido.todo"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.bido.mytasks"
+        applicationId = "com.bido.todo"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

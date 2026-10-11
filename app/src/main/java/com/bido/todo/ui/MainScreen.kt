@@ -1,4 +1,4 @@
-package com.bido.mytasks.ui
+package com.bido.todo.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -43,8 +43,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.bido.mytasks.data.BannerStats
-import com.bido.mytasks.data.TaskItem
+import com.bido.todo.data.BannerStats
+import com.bido.todo.data.TaskItem
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 

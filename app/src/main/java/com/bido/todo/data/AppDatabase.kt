@@ -1,4 +1,4 @@
-package com.bido.mytasks.data
+package com.bido.todo.data
 
 import android.content.Context
 import androidx.room.Database
@@ -14,7 +14,7 @@ abstract class AppDatabase : RoomDatabase() {
         @Volatile private var instance: AppDatabase? = null
 
         fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "mytasks.db")
+            instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "ToDo.db")
                 .build().also { instance = it }
         }
     }

@@ -1,9 +1,9 @@
-package com.bido.mytasks
+package com.bido.todo
 
-import com.bido.mytasks.data.Task
-import com.bido.mytasks.data.TaskItem
-import com.bido.mytasks.data.computeStats
-import com.bido.mytasks.data.groupTasks
+import com.bido.todo.data.Task
+import com.bido.todo.data.TaskItem
+import com.bido.todo.data.computeStats
+import com.bido.todo.data.groupTasks
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
