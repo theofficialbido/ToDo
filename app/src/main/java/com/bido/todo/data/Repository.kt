@@ -1,16 +1,19 @@
 package com.bido.todo.data
 
 import android.content.Context
+import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 class Repository(context: Context) {
+    private val appContext = context.applicationContext
     private val db = AppDatabase.get(context)
-    private val prefs = context.applicationContext.getSharedPreferences("stats", Context.MODE_PRIVATE)
+    private val prefs = appContext.getSharedPreferences("stats", Context.MODE_PRIVATE)
 
     val tasks: Flow<List<TaskItem>> = db.tasks().observeAll()
     val categories: Flow<List<Category>> = db.categories().observeAll()
+    val planTasks: Flow<List<Task>> = db.tasks().observePlan()
 
     // The all-time counter lives outside the tasks table so deleting a finished task never lowers it.
     private val _allTimeDone = MutableStateFlow(prefs.getInt(KEY_ALL_TIME, 0))
@@ -49,6 +52,29 @@ class Repository(context: Context) {
     }
 
     suspend fun delete(id: Long) = db.tasks().delete(id)
+
+    suspend fun plan(): StudyPlan = PlanLoader.plan(appContext)
+
+    /** Adds the bundled study plan's tasks (idempotent). Returns how many were created. */
+    suspend fun loadPlan(): Int = PlanLoader.load(appContext, db)
+
+    /** "Behind?" - pushes every unfinished plan task [weeks] later. Returns the old due days, for Undo. */
+    suspend fun shiftPlan(weeks: Int, today: Long): Map<Long, Long> = db.withTransaction {
+        val open = db.tasks().openPlanTasks()
+        val moves = shiftedDates(open, weeks, today)
+        val old = open.filter { moves[it.id] != it.dueDay }.associate { it.id to it.dueDay }
+        db.tasks().updateAll(open.map { it.copy(dueDay = moves.getValue(it.id)) })
+        old
+    }
+
+    suspend fun restoreDueDays(old: Map<Long, Long>) {
+        db.withTransaction {
+            for ((id, day) in old) {
+                val t = db.tasks().get(id) ?: continue
+                db.tasks().update(t.copy(dueDay = day))
+            }
+        }
+    }
 
     private companion object {
         const val KEY_ALL_TIME = "all_time_done"

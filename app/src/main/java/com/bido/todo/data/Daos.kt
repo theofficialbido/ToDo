@@ -18,14 +18,32 @@ interface TaskDao {
     @Insert
     suspend fun insert(task: Task): Long
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAll(tasks: List<Task>): List<Long>
+
     @Update
     suspend fun update(task: Task)
+
+    @Update
+    suspend fun updateAll(tasks: List<Task>)
 
     @Query("DELETE FROM tasks WHERE id = :id")
     suspend fun delete(id: Long)
 
     @Query("SELECT * FROM tasks WHERE id = :id")
     suspend fun get(id: Long): Task?
+
+    @Query("SELECT * FROM tasks WHERE planItemId IS NOT NULL ORDER BY dueDay, id")
+    fun observePlan(): Flow<List<Task>>
+
+    @Query("SELECT planItemId FROM tasks WHERE planItemId IS NOT NULL")
+    suspend fun planIds(): List<String>
+
+    @Query("SELECT * FROM tasks WHERE planItemId IS NOT NULL AND done = 0")
+    suspend fun openPlanTasks(): List<Task>
+
+    @Query("SELECT * FROM tasks WHERE done = 0 AND dueDay <= :day ORDER BY dueDay, id")
+    suspend fun openDueUpTo(day: Long): List<Task>
 }
 
 @Dao

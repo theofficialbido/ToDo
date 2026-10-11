@@ -27,10 +27,10 @@ private val Palette = listOf(
 fun categoryColor(id: Long): Color = Palette[(id % Palette.size).toInt().coerceAtLeast(0)]
 
 @Composable
-fun CategoryTag(name: String, id: Long) {
+fun CategoryTag(name: String, id: Long, modifier: Modifier = Modifier) {
     val color = categoryColor(id)
     Row(
-        Modifier
+        modifier
             .background(color.copy(alpha = 0.16f), RoundedCornerShape(50))
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -43,7 +43,7 @@ fun CategoryTag(name: String, id: Long) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(end = 2.dp),
+            modifier = Modifier.padding(end = 2.dp).weight(1f, fill = false),
         )
     }
 }

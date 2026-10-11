@@ -1,6 +1,12 @@
 package com.bido.todo.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material3.Button
+import androidx.compose.material3.IconButton
+import com.bido.todo.data.formatMinutes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -76,10 +82,24 @@ import java.util.Locale
 
 private val Overdue = Color(0xFFD64545)
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(vm: MainViewModel) {
+    var showPlan by remember { mutableStateOf(false) }
+    if (showPlan) {
+        BackHandler { showPlan = false }
+        PlanScreen(vm, onBack = { showPlan = false })
+    } else {
+        TaskListScreen(vm, onOpenPlan = { showPlan = true })
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TaskListScreen(vm: MainViewModel, onOpenPlan: () -> Unit) {
     val groups by vm.groups.collectAsState()
+    val plan by vm.plan.collectAsState()
+    val planLoaded by vm.planLoaded.collectAsState()
+    val loading by vm.loading.collectAsState()
     val stats by vm.stats.collectAsState()
     val categories by vm.categories.collectAsState()
     val today by vm.today.collectAsState()
@@ -88,6 +108,7 @@ fun MainScreen(vm: MainViewModel) {
     var editing by remember { mutableStateOf<Task?>(null) }
     var filter by remember { mutableStateOf<String?>(null) }
     var showCompleted by remember { mutableStateOf(false) }
+    var showLater by remember { mutableStateOf(false) }
 
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -99,10 +120,12 @@ fun MainScreen(vm: MainViewModel) {
     val overdue = groups.overdue.filtered()
     val todayTasks = groups.today.filtered()
     val upcoming = groups.upcoming.filtered()
+    val later = groups.later.filtered()
     val completed = groups.completed.filtered()
     val nothingAtAll = groups.overdue.isEmpty() && groups.today.isEmpty() &&
-        groups.upcoming.isEmpty() && groups.completed.isEmpty()
-    val nothingShown = overdue.isEmpty() && todayTasks.isEmpty() && upcoming.isEmpty() && completed.isEmpty()
+        groups.upcoming.isEmpty() && groups.later.isEmpty() && groups.completed.isEmpty()
+    val nothingShown = overdue.isEmpty() && todayTasks.isEmpty() && upcoming.isEmpty() &&
+        later.isEmpty() && completed.isEmpty()
 
     val onDelete: (Task) -> Unit = { task ->
         vm.delete(task)
@@ -131,7 +154,26 @@ fun MainScreen(vm: MainViewModel) {
             contentPadding = PaddingValues(bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item(key = "banner") { Banner(stats, today) }
+            item(key = "banner") { Banner(stats, today, onOpenPlan) }
+
+            if (planLoaded == false && plan != null) {
+                item(key = "plan-card") {
+                    PlanOfferCard(
+                        title = plan!!.title,
+                        taskCount = plan!!.items.size + plan!!.milestones.size,
+                        loading = loading,
+                        onLoad = {
+                            vm.loadPlan { added ->
+                                scope.launch {
+                                    snackbar.showSnackbar(
+                                        if (added >= 0) "Study plan loaded: $added tasks" else "Could not load the study plan",
+                                    )
+                                }
+                            }
+                        },
+                    )
+                }
+            }
 
             if (categories.isNotEmpty() && !nothingAtAll) {
                 item(key = "filters") {
@@ -170,27 +212,18 @@ fun MainScreen(vm: MainViewModel) {
             taskSection("Today", todayTasks, today, null, onToggle = vm::setDone, onDelete = onDelete, onEdit = { editing = it })
             taskSection("Upcoming", upcoming, today, null, onToggle = vm::setDone, onDelete = onDelete, onEdit = { editing = it })
 
+            if (later.isNotEmpty()) {
+                item(key = "h-Later") {
+                    CollapsibleHeader("Later (${later.size})", showLater) { showLater = !showLater }
+                }
+                if (showLater) {
+                    taskRows(later, today, false, onToggle = vm::setDone, onDelete = onDelete, onEdit = { editing = it })
+                }
+            }
+
             if (completed.isNotEmpty()) {
                 item(key = "h-Completed") {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable { showCompleted = !showCompleted }
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "Completed (${completed.size})",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Icon(
-                            if (showCompleted) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                            contentDescription = if (showCompleted) "Hide completed" else "Show completed",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    CollapsibleHeader("Completed (${completed.size})", showCompleted) { showCompleted = !showCompleted }
                 }
                 if (showCompleted) {
                     taskRows(completed, today, false, onToggle = vm::setDone, onDelete = onDelete, onEdit = { editing = it })
@@ -203,6 +236,7 @@ fun MainScreen(vm: MainViewModel) {
         TaskSheet(
             existing = null,
             categories = categories,
+            references = emptyMap(),
             today = today,
             onDismiss = { showAdd = false },
             onSave = { title, day, catId, newCat ->
@@ -215,6 +249,7 @@ fun MainScreen(vm: MainViewModel) {
         TaskSheet(
             existing = task,
             categories = categories,
+            references = plan?.references ?: emptyMap(),
             today = today,
             onDismiss = { editing = null },
             onSave = { title, day, catId, newCat ->
@@ -293,7 +328,7 @@ private fun EmptyState(title: String, subtitle: String) {
 }
 
 @Composable
-private fun Banner(stats: BannerStats, today: Long) {
+private fun Banner(stats: BannerStats, today: Long, onOpenPlan: () -> Unit) {
     val date = LocalDate.ofEpochDay(today).format(DateTimeFormatter.ofPattern("EEEE, d MMMM"))
     val hour = remember(today) { LocalTime.now().hour }
     val greeting = when {
@@ -313,8 +348,18 @@ private fun Banner(stats: BannerStats, today: Long) {
             .statusBarsPadding()
             .padding(horizontal = 16.dp, vertical = 20.dp),
     ) {
-        Text(greeting, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Text(date, color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp)
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                Text(greeting, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text(date, color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp)
+            }
+            IconButton(
+                onClick = onOpenPlan,
+                modifier = Modifier.background(Color.White.copy(alpha = 0.16f), CircleShape),
+            ) {
+                Icon(Icons.Filled.School, contentDescription = "Study plan", tint = Color.White)
+            }
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
@@ -347,6 +392,50 @@ private fun StatTile(label: String, value: Int, modifier: Modifier = Modifier) {
     ) {
         Text(value.toString(), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
         Text(label, color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun CollapsibleHeader(title: String, expanded: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+            contentDescription = if (expanded) "Collapse" else "Expand",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun PlanOfferCard(title: String, taskCount: Int, loading: Boolean, onLoad: () -> Unit) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Study plan ready", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            Text(
+                "$title: add $taskCount dated tasks (activities and milestones) from the plan. " +
+                    "You can shift them later if you fall behind.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+            )
+            Button(onClick = onLoad, enabled = !loading) { Text(if (loading) "Loading..." else "Load study plan") }
+        }
     }
 }
 
@@ -420,13 +509,20 @@ private fun TaskRow(
                         textDecoration = if (task.done) TextDecoration.LineThrough else null,
                         color = if (task.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                     )
+                    val extras = buildList {
+                        add(dueLabel(task.dueDay, today))
+                        if (task.isPlan && (task.plannedMinutes ?: 0) > 0) add(formatMinutes(task.plannedMinutes!!))
+                        task.refList.takeIf { it.isNotEmpty() }?.let { add(it.joinToString(" ")) }
+                    }
                     Text(
-                        dueLabel(task.dueDay, today),
+                        extras.joinToString("  ·  "),
                         fontSize = 12.sp,
                         color = if (overdue && !task.done) Overdue else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                item.categoryName?.let { CategoryTag(it, task.categoryId ?: 0L) }
+                item.categoryName?.let {
+                    CategoryTag(it, task.categoryId ?: 0L, Modifier.widthIn(max = 132.dp).padding(start = 6.dp))
+                }
             }
         }
     }
