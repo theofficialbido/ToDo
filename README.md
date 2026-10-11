@@ -1,19 +1,127 @@
 # ToDo
 
-Simple native Android to-do app (Kotlin, Jetpack Compose, Room). A banner shows tasks due today, finished today and an all-time finished counter. Tasks have a deadline and an optional job/subject category; new categories are saved for reuse. Data stays on the device.
+**One list for your uni deadlines, your job, and the big goals you're working towards. Private, offline, and it tells you at a glance whether you're on track.**
 
-## Study plan
+ToDo is a native Android app for people who juggle more than one thing: classes, a job, side projects, and a longer-term plan that is easy to lose sight of. It stays out of your way. You open it, see what today looks like, tick things off, and close it.
 
-The app bundles the *Hands-on Cyber Study Plan v2* (`app/src/main/assets/study_plan.json`). On the main screen, "Load study plan" turns it into dated tasks (one per activity, plus milestones, categorised by phase). The school-cap icon in the banner opens the Plan screen: phase and milestone progress, hours done vs planned this week, a "Behind? Shift the plan" button, and a daily reminder notification.
+---
 
-To rebuild the JSON from a new version of the PDF:
+## The problems it's built to fix
+
+**"I never know how much I actually have to do today."**
+The banner at the top answers that before you read anything else: *tasks today*, *finished today*, and your *all-time finished* count, with a progress bar that fills as you work.
+
+**"My uni work and my job live in different places."**
+Every task can be tied to a job or a subject. Type a new name once ("Physics 101", "Client work") and it's saved as a category from then on. Filter the whole list by category with a single tap.
+
+**"I made a plan, then it fell apart the first time I had a bad week."**
+Plans break on contact with real life. ToDo has a **Behind? Shift the plan** button that moves everything unfinished later by whole weeks instead of leaving you with a wall of red, overdue items and the urge to give up.
+
+**"A long plan is just a PDF I stopped opening."**
+The app can load a full study plan as dated tasks, one per activity, and show phase-by-phase progress, milestones, and hours done against hours planned. The plan lives where you already look every day.
+
+**"I don't want another account, another subscription, or my data on someone's server."**
+There is no sign-up, no cloud and no tracking. Your tasks are stored on your phone and nowhere else.
+
+---
+
+## What you get
+
+### A calm, quick daily view
+- A large banner with today's counters, a time-of-day greeting, and a progress bar.
+- Tasks grouped as **Overdue**, **Today**, **Upcoming**, **Later**, and a collapsible **Completed** list.
+- Deadlines in plain words: "Today", "Tomorrow", "Friday", "3 days overdue".
+- Light and dark themes that follow your phone.
+
+### Fast to use
+- **New task** opens a sheet with the keyboard ready. Quick date chips (Today, Tomorrow, Next week) or a full date picker.
+- Tick a task to finish it, with a small vibration as feedback.
+- Tap a task to edit it. Swipe it away to delete, with **Undo** if you slipped.
+- Filter by category with the chips under the banner.
+
+### Categories that grow with you
+Pick an existing job or subject, or type a new one while adding the task. It is remembered for next time, matching is not case-sensitive, and each category keeps its own colour.
+
+### A study plan that keeps you honest
+The app ships with the *Hands-on Cyber Study Plan v2* (12 Oct 2026 to 2 Sep 2027, aiming at CompTIA Security+ and a public portfolio). One tap on **Load study plan** turns it into:
+
+- **363 dated activities**: study, lab, project, practice and review tasks, each with its planned time and the reference code it relies on.
+- **10 milestones** (M1 to M8, the readiness gate, and the exam) as their own tasks.
+- **Phase categories**, so "P3 Python security tools" is a filter chip like any other category.
+
+The **Plan screen** (school-cap icon in the banner) shows:
+
+- Days to the exam, tasks done, hours done against planned.
+- Whether you're **on track** or how many tasks are behind.
+- This week's hours (weeks run Saturday to Friday, as in the plan).
+- A progress bar and dates for each of the 8 phases.
+- Every milestone with its status.
+
+Open a plan task and you get the **material** for it: what to read or watch, how long it should take, and a link that opens in your browser.
+
+### Behind? Shift, don't squeeze
+Missed a week of classes or had a heavy stretch at work? Choose 1 to 4 weeks and every unfinished plan task moves later by that amount. Finished tasks stay put, nothing is left in the past, your own tasks are untouched, and you see the new exam date before you confirm. **Undo** is one tap away.
+
+### Gentle reminders
+Switch on the daily reminder and pick an hour. You get a morning notification listing what's due, and on Thursdays a nudge to review the week. Everything runs on the device.
+
+---
+
+## Private by design
+
+- No account, no network access, no analytics.
+- Tasks, categories and progress are stored locally on your phone.
+- The study plan is bundled inside the app. Loading it doesn't touch the internet. (Only the material links you tap open in your browser.)
+
+---
+
+## Install
+
+Requires Android 8.0 or newer.
+
+1. Build the APK (see below), or copy `ToDo.apk` to your phone.
+2. Open it and allow "install from this source" when Android asks.
+3. Launch **ToDo**. Add a task, or tap **Load study plan** to bring in the plan.
+
+Installing a newer build over an older one keeps your tasks.
+
+---
+
+## Using your own plan
+
+The plan isn't hard-coded. It is generated from the PDF by a script, so a new version of the plan can replace it:
 
 ```
 powershell -File tools\extract_plan.ps1 -Pdf path\to\plan.pdf
 ```
 
-The script validates the result (day rows, per-week hour sums, references) and exits non-zero if something does not add up.
+The script writes `app/src/main/assets/study_plan.json` and checks its own work: the number of day rows, that each week's hours add up to the totals printed in the PDF, and that every reference code resolves. If something doesn't add up, it stops and tells you.
 
-## Build
+---
 
-`./gradlew assembleDebug` (JDK 17 + Android SDK 35; set `sdk.dir` in `local.properties`). Tests: `./gradlew test`.
+## Under the hood
+
+- Kotlin and Jetpack Compose (Material 3), single-activity MVVM.
+- Room (SQLite) for storage, with a versioned migration so updates keep your data.
+- WorkManager for the daily reminder.
+- Unit tests cover the banner counters, grouping, the shift rule, plan progress, and a check that the bundled plan matches the PDF (363 activities, 567 hours, 10 milestones, 33 references).
+
+### Build
+
+Needs JDK 17 and the Android SDK (platform 35). Set `sdk.dir` in `local.properties`, then:
+
+```
+./gradlew assembleDebug
+./gradlew test
+```
+
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+
+---
+
+## Roadmap ideas
+
+- Recurring tasks and per-task notes.
+- A weekly summary view that mirrors the plan's Thursday review.
+- Export and import of tasks.
+- Importing a plan from a file on the phone rather than bundling it.
