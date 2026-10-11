@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.bido.todo.data.BannerStats
 import com.bido.todo.data.Category
 import com.bido.todo.data.Repository
+import com.bido.todo.data.Task
 import com.bido.todo.data.TaskGroups
 import com.bido.todo.data.computeStats
 import com.bido.todo.data.groupTasks
@@ -50,7 +51,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { repo.setDone(id, done, today.value) }
     }
 
-    fun delete(id: Long) {
-        viewModelScope.launch { repo.delete(id) }
+    fun updateTask(id: Long, title: String, dueDay: Long, categoryId: Long?, newCategory: String) {
+        viewModelScope.launch { repo.updateTask(id, title, dueDay, categoryId, newCategory) }
+    }
+
+    fun delete(task: Task) {
+        viewModelScope.launch { repo.delete(task.id) }
+    }
+
+    fun restore(task: Task) {
+        viewModelScope.launch { repo.restore(task) }
     }
 }

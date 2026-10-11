@@ -28,6 +28,17 @@ class Repository(context: Context) {
         db.tasks().insert(Task(title = title.trim(), dueDay = dueDay, categoryId = catId))
     }
 
+    suspend fun updateTask(id: Long, title: String, dueDay: Long, existingCategoryId: Long?, newCategory: String) {
+        val task = db.tasks().get(id) ?: return
+        val catId = if (newCategory.isNotBlank()) categoryId(newCategory) else existingCategoryId
+        db.tasks().update(task.copy(title = title.trim(), dueDay = dueDay, categoryId = catId))
+    }
+
+    /** Puts a deleted task back (same id), used by the Undo action. */
+    suspend fun restore(task: Task) {
+        db.tasks().insert(task)
+    }
+
     suspend fun setDone(id: Long, done: Boolean, today: Long) {
         val task = db.tasks().get(id) ?: return
         if (task.done == done) return

@@ -1,30 +1,46 @@
 package com.bido.todo.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -34,66 +50,158 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bido.todo.data.BannerStats
+import com.bido.todo.data.Task
 import com.bido.todo.data.TaskItem
+import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
 
-private val DateFmt = DateTimeFormatter.ofPattern("EEE, d MMM")
+private val Overdue = Color(0xFFD64545)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(vm: MainViewModel) {
     val groups by vm.groups.collectAsState()
     val stats by vm.stats.collectAsState()
     val categories by vm.categories.collectAsState()
     val today by vm.today.collectAsState()
+
     var showAdd by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Task?>(null) }
+    var filter by remember { mutableStateOf<String?>(null) }
+    var showCompleted by remember { mutableStateOf(false) }
+
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    // A filter on a category that no longer exists would hide everything.
+    val activeFilter = filter?.takeIf { f -> categories.any { it.name == f } }
+    fun List<TaskItem>.filtered() = if (activeFilter == null) this else filter { it.categoryName == activeFilter }
+
+    val overdue = groups.overdue.filtered()
+    val todayTasks = groups.today.filtered()
+    val upcoming = groups.upcoming.filtered()
+    val completed = groups.completed.filtered()
+    val nothingAtAll = groups.overdue.isEmpty() && groups.today.isEmpty() &&
+        groups.upcoming.isEmpty() && groups.completed.isEmpty()
+    val nothingShown = overdue.isEmpty() && todayTasks.isEmpty() && upcoming.isEmpty() && completed.isEmpty()
+
+    val onDelete: (Task) -> Unit = { task ->
+        vm.delete(task)
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val result = snackbar.showSnackbar("Task deleted", actionLabel = "Undo", duration = SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) vm.restore(task)
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
-            FloatingActionButton(onClick = { showAdd = true }, containerColor = MaterialTheme.colorScheme.primary) {
-                Icon(Icons.Filled.Add, contentDescription = "Add task", tint = Color.White)
-            }
+            ExtendedFloatingActionButton(
+                onClick = { showAdd = true },
+                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                text = { Text("New task") },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            )
         },
     ) { padding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
+            modifier = Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()),
             contentPadding = PaddingValues(bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item { Banner(stats, today) }
+            item(key = "banner") { Banner(stats, today) }
 
-            val empty = groups.overdue.isEmpty() && groups.today.isEmpty() &&
-                groups.upcoming.isEmpty() && groups.completed.isEmpty()
-            if (empty) {
-                item {
-                    Text(
-                        "No tasks yet. Tap + to add your first one.",
-                        modifier = Modifier.padding(24.dp),
-                        color = Color.Gray,
-                    )
+            if (categories.isNotEmpty() && !nothingAtAll) {
+                item(key = "filters") {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(top = 4.dp),
+                    ) {
+                        item {
+                            FilterChip(selected = activeFilter == null, onClick = { filter = null }, label = { Text("All") })
+                        }
+                        items(categories, key = { it.id }) { c ->
+                            FilterChip(
+                                selected = activeFilter == c.name,
+                                onClick = { filter = if (activeFilter == c.name) null else c.name },
+                                label = { Text(c.name) },
+                            )
+                        }
+                    }
                 }
             }
 
-            section("Overdue", groups.overdue, today, vm, overdue = true)
-            section("Today", groups.today, today, vm)
-            section("Upcoming", groups.upcoming, today, vm)
-            section("Completed", groups.completed, today, vm)
+            if (nothingAtAll) {
+                item(key = "empty") {
+                    EmptyState("Nothing to do yet", "Tap \"New task\" to add your first one.")
+                }
+            } else if (nothingShown) {
+                item(key = "empty-filter") { EmptyState("Nothing here", "No tasks in this category.") }
+            } else if (overdue.isEmpty() && todayTasks.isEmpty() && upcoming.isEmpty()) {
+                item(key = "all-clear") {
+                    EmptyState("All clear", "No open tasks. Enjoy the free time!")
+                }
+            }
+
+            taskSection("Overdue", overdue, today, Overdue, onToggle = vm::setDone, onDelete = onDelete, onEdit = { editing = it })
+            taskSection("Today", todayTasks, today, null, onToggle = vm::setDone, onDelete = onDelete, onEdit = { editing = it })
+            taskSection("Upcoming", upcoming, today, null, onToggle = vm::setDone, onDelete = onDelete, onEdit = { editing = it })
+
+            if (completed.isNotEmpty()) {
+                item(key = "h-Completed") {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { showCompleted = !showCompleted }
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "Completed (${completed.size})",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Icon(
+                            if (showCompleted) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                            contentDescription = if (showCompleted) "Hide completed" else "Show completed",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (showCompleted) {
+                    taskRows(completed, today, false, onToggle = vm::setDone, onDelete = onDelete, onEdit = { editing = it })
+                }
+            }
         }
     }
 
     if (showAdd) {
-        AddTaskSheet(
+        TaskSheet(
+            existing = null,
             categories = categories,
             today = today,
             onDismiss = { showAdd = false },
@@ -103,14 +211,28 @@ fun MainScreen(vm: MainViewModel) {
             },
         )
     }
+    editing?.let { task ->
+        TaskSheet(
+            existing = task,
+            categories = categories,
+            today = today,
+            onDismiss = { editing = null },
+            onSave = { title, day, catId, newCat ->
+                vm.updateTask(task.id, title, day, catId, newCat)
+                editing = null
+            },
+        )
+    }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.section(
+private fun androidx.compose.foundation.lazy.LazyListScope.taskSection(
     title: String,
     items: List<TaskItem>,
     today: Long,
-    vm: MainViewModel,
-    overdue: Boolean = false,
+    accent: Color?,
+    onToggle: (Long, Boolean) -> Unit,
+    onDelete: (Task) -> Unit,
+    onEdit: (Task) -> Unit,
 ) {
     if (items.isEmpty()) return
     item(key = "h-$title") {
@@ -119,15 +241,53 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
             modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
-            color = if (overdue) Color(0xFFC62828) else MaterialTheme.colorScheme.onBackground,
+            color = accent ?: MaterialTheme.colorScheme.onBackground,
         )
     }
+    taskRows(items, today, accent != null, onToggle, onDelete, onEdit)
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+private fun androidx.compose.foundation.lazy.LazyListScope.taskRows(
+    items: List<TaskItem>,
+    today: Long,
+    overdue: Boolean,
+    onToggle: (Long, Boolean) -> Unit,
+    onDelete: (Task) -> Unit,
+    onEdit: (Task) -> Unit,
+) {
     items(items, key = { it.task.id }) { item ->
         TaskRow(
             item = item,
+            today = today,
             overdue = overdue,
-            onToggle = { vm.setDone(item.task.id, it) },
-            onDelete = { vm.delete(item.task.id) },
+            onToggle = { onToggle(item.task.id, it) },
+            onDelete = { onDelete(item.task) },
+            onEdit = { onEdit(item.task) },
+            modifier = Modifier.animateItem(),
+        )
+    }
+}
+
+@Composable
+private fun EmptyState(title: String, subtitle: String) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(
+            Icons.Filled.CheckCircle,
+            contentDescription = null,
+            modifier = Modifier.size(56.dp),
+            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(
+            subtitle,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 4.dp),
         )
     }
 }
@@ -135,41 +295,86 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
 @Composable
 private fun Banner(stats: BannerStats, today: Long) {
     val date = LocalDate.ofEpochDay(today).format(DateTimeFormatter.ofPattern("EEEE, d MMMM"))
-    Box(
+    val hour = remember(today) { LocalTime.now().hour }
+    val greeting = when {
+        hour < 12 -> "Good morning"
+        hour < 18 -> "Good afternoon"
+        else -> "Good evening"
+    }
+    val progress = if (stats.dueToday == 0) 0f else minOf(stats.doneToday, stats.dueToday) / stats.dueToday.toFloat()
+
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                Brush.linearGradient(listOf(Color(0xFF3F51B5), Color(0xFF00897B))),
-                RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp),
+                Brush.linearGradient(listOf(Color(0xFF4553C4), Color(0xFF00897B))),
+                RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp),
             )
             .statusBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 24.dp),
+            .padding(horizontal = 16.dp, vertical = 20.dp),
     ) {
-        Column {
-            Text(date, color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Stat("Tasks today", stats.dueToday)
-                Stat("Finished today", stats.doneToday)
-                Stat("All-time done", stats.allTimeDone)
-            }
+        Text(greeting, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(date, color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp)
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            StatTile("Tasks today", stats.dueToday, Modifier.weight(1f))
+            StatTile("Finished today", stats.doneToday, Modifier.weight(1f))
+            StatTile("All-time done", stats.allTimeDone, Modifier.weight(1f))
+        }
+
+        if (stats.dueToday > 0) {
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth().padding(top = 16.dp).height(8.dp).clip(CircleShape),
+                color = Color.White,
+                trackColor = Color.White.copy(alpha = 0.25f),
+                strokeCap = androidx.compose.ui.graphics.StrokeCap.Round,
+            )
         }
     }
 }
 
 @Composable
-private fun Stat(label: String, value: Int) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value.toString(), color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
-        Text(label, color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp)
+private fun StatTile(label: String, value: Int, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(18.dp))
+            .padding(vertical = 14.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(value.toString(), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp, textAlign = TextAlign.Center)
+    }
+}
+
+private fun dueLabel(dueDay: Long, today: Long): String {
+    val diff = dueDay - today
+    val date = LocalDate.ofEpochDay(dueDay)
+    return when {
+        diff == 0L -> "Today"
+        diff == 1L -> "Tomorrow"
+        diff == -1L -> "Yesterday"
+        diff < -1L -> "${-diff} days overdue"
+        diff < 7L -> date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
+        else -> date.format(DateTimeFormatter.ofPattern("EEE, d MMM"))
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TaskRow(item: TaskItem, overdue: Boolean, onToggle: (Boolean) -> Unit, onDelete: () -> Unit) {
+private fun TaskRow(
+    item: TaskItem,
+    today: Long,
+    overdue: Boolean,
+    onToggle: (Boolean) -> Unit,
+    onDelete: () -> Unit,
+    onEdit: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = LocalHapticFeedback.current
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = {
             if (it == SwipeToDismissBoxValue.EndToStart) {
@@ -181,36 +386,47 @@ private fun TaskRow(item: TaskItem, overdue: Boolean, onToggle: (Boolean) -> Uni
     SwipeToDismissBox(
         state = dismissState,
         enableDismissFromStartToEnd = false,
-        modifier = Modifier.padding(horizontal = 16.dp),
+        modifier = modifier.padding(horizontal = 16.dp),
         backgroundContent = {
             Box(
-                Modifier.fillMaxSize().background(Color(0xFFC62828), RoundedCornerShape(16.dp)).padding(end = 20.dp),
+                Modifier.fillMaxSize().background(Overdue, RoundedCornerShape(18.dp)).padding(end = 20.dp),
                 contentAlignment = Alignment.CenterEnd,
             ) { Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = Color.White) }
         },
     ) {
         val task = item.task
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(18.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            modifier = Modifier.fillMaxWidth(),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onEdit),
         ) {
-            Row(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = task.done, onCheckedChange = onToggle)
+            Row(
+                Modifier.padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(
+                    checked = task.done,
+                    onCheckedChange = {
+                        if (it) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onToggle(it)
+                    },
+                    colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.secondary),
+                )
                 Column(Modifier.weight(1f)) {
                     Text(
                         task.title,
                         fontSize = 16.sp,
                         textDecoration = if (task.done) TextDecoration.LineThrough else null,
-                        color = if (task.done) Color.Gray else Color.Unspecified,
+                        color = if (task.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        "Due " + LocalDate.ofEpochDay(task.dueDay).format(DateFmt),
+                        dueLabel(task.dueDay, today),
                         fontSize = 12.sp,
-                        color = if (overdue) Color(0xFFC62828) else Color.Gray,
+                        color = if (overdue && !task.done) Overdue else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                item.categoryName?.let { SuggestionChip(onClick = {}, label = { Text(it) }) }
+                item.categoryName?.let { CategoryTag(it, task.categoryId ?: 0L) }
             }
         }
     }
