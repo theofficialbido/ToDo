@@ -26,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -201,12 +202,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Called every time the app comes to the foreground (cold start or back from the background). */
+    fun syncOnOpen() {
+        val s = SyncPrefs.load(getApplication())
+        if (s.enabled && s.configured) syncNow()
+    }
+
     @OptIn(FlowPreview::class)
     private fun startAutoSync() {
         val app = getApplication<Application>()
         viewModelScope.launch {
-            // Push shortly after the list stops changing; the first emission (app start) syncs too.
-            repo.tasks.debounce(4_000).collect {
+            // Push shortly after the list stops changing. The first emission is just the list loading, and
+            // opening the app already syncs (syncOnOpen), so it is skipped.
+            repo.tasks.drop(1).debounce(4_000).collect {
                 val s = SyncPrefs.load(app)
                 if (s.enabled && s.configured && !_syncing.value) {
                     _syncing.value = true

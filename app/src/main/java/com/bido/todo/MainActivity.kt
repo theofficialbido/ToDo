@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bido.todo.ui.MainScreen
 import com.bido.todo.ui.MainViewModel
@@ -41,6 +42,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors) {
                 val vm: MainViewModel = viewModel()
+                LifecycleStartEffect(vm) {
+                    vm.syncOnOpen()
+                    onStopOrDispose { }
+                }
                 MainScreen(vm)
             }
         }
