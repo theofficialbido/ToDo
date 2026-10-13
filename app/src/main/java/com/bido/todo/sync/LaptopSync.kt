@@ -31,7 +31,9 @@ data class SyncSettings(
 
 object SyncPrefs {
     private const val FILE = "laptop_sync"
-    const val DEFAULT_PORT = 8766
+    const val DEFAULT_PORT = 8765
+    /** ToDoDesk used 8766 before the budget helper moved into it; saved connections move to the single port. */
+    private const val LEGACY_PORT = 8766
 
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
@@ -39,7 +41,7 @@ object SyncPrefs {
         SyncSettings(
             enabled = it.getBoolean("enabled", false),
             host = it.getString("host", "") ?: "",
-            port = it.getInt("port", DEFAULT_PORT),
+            port = it.getInt("port", DEFAULT_PORT).let { p -> if (p == LEGACY_PORT) DEFAULT_PORT else p },
             code = it.getString("code", "") ?: "",
             lastSyncMillis = it.getLong("last", 0L),
             lastStatus = it.getString("status", "") ?: "",
@@ -108,7 +110,7 @@ object LaptopSync {
         val result = try {
             val snap = snapshot(context)
             val body = SyncJson.encode(snap).toByteArray(Charsets.UTF_8)
-            val conn = URL("http://${s.host}:${s.port}/api/sync").openConnection() as HttpURLConnection
+            val conn = URL("http://${s.host}:${s.port}/api/todo/sync").openConnection() as HttpURLConnection
             try {
                 conn.requestMethod = "POST"
                 conn.connectTimeout = 4_000
