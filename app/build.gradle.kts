@@ -7,7 +7,7 @@ plugins {
 
 // Android only installs an APK over the installed app (keeping its data) if it has the same package, the same signing
 // key and a higher versionCode. The key is the debug keystore, which stays the same on this laptop. The versionCode is
-// minutes since 2026-01-01, so every build is newer than the last one, and ToDoDesk can tell from it when a build was made.
+// minutes since 2026-01-01, so every build is newer than the last one, and BaseCamp can tell from it when a build was made.
 val appVersionCode = ((System.currentTimeMillis() - 1_767_225_600_000L) / 60_000L).toInt()
 val appVersionName = "1.1"
 
@@ -42,14 +42,14 @@ android {
 kotlin { jvmToolchain(17) }
 
 /**
- * Builds the APK and publishes it for the phone: copies it and a version.json to %LOCALAPPDATA%\ToDoDesk\update\todo, where
- * ToDoDesk serves it. ToDoDesk runs this task itself when you press "Update phone".
+ * Builds the APK and publishes it for the phone: copies it and a version.json to %LOCALAPPDATA%\BaseCamp\update\todo, where
+ * BaseCamp serves it. BaseCamp runs this task itself when you press "Update phone".
  */
 tasks.register("publishUpdate") {
     group = "distribution"
     dependsOn("assembleRelease")
     doLast {
-        val dir = File(System.getenv("LOCALAPPDATA") ?: error("LOCALAPPDATA is not set"), "ToDoDesk/update/todo")
+        val dir = File(System.getenv("LOCALAPPDATA") ?: error("LOCALAPPDATA is not set"), "BaseCamp/update/todo")
         dir.mkdirs()
         val apk = layout.buildDirectory.file("outputs/apk/release/app-release.apk").get().asFile
         apk.copyTo(File(dir, "app.apk"), overwrite = true)

@@ -32,7 +32,7 @@ data class SyncSettings(
 object SyncPrefs {
     private const val FILE = "laptop_sync"
     const val DEFAULT_PORT = 8765
-    /** ToDoDesk used 8766 before the budget helper moved into it; saved connections move to the single port. */
+    /** BaseCamp used 8766 before the budget helper moved into it; saved connections move to the single port. */
     private const val LEGACY_PORT = 8766
 
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)

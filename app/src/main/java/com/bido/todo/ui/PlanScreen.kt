@@ -275,7 +275,7 @@ private fun SyncCard(vm: MainViewModel) {
                 Column(Modifier.weight(1f)) {
                     Text("Send progress to my laptop", fontWeight = FontWeight.SemiBold)
                     Text(
-                        "The ToDoDesk Windows app shows this address and a pairing code. Both devices must be on the " +
+                        "The BaseCamp Windows app shows this address and a pairing code. Both devices must be on the " +
                             "same Wi-Fi. Data goes straight to the laptop, never to a server.",
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
