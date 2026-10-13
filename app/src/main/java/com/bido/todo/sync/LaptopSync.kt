@@ -100,6 +100,8 @@ object LaptopSync {
                 )
             },
             plan = plan,
+            appVersionCode = SelfUpdater.installed(context).first,
+            appVersionName = SelfUpdater.installed(context).second,
         )
     }
 
@@ -121,7 +123,11 @@ object LaptopSync {
                 conn.setFixedLengthStreamingMode(body.size)
                 conn.outputStream.use { it.write(body) }
                 when (val code = conn.responseCode) {
-                    200 -> PushResult.Ok(snap.tasks.size)
+                    200 -> {
+                        val reply = SyncReplyJson.decode(conn.inputStream.bufferedReader().use { it.readText() })
+                        SelfUpdater.onOffer(context, reply.update)
+                        PushResult.Ok(snap.tasks.size)
+                    }
                     401 -> PushResult.Failed("The laptop rejected the pairing code.")
                     else -> PushResult.Failed("The laptop answered with error $code.")
                 }
