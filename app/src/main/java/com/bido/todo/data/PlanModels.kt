@@ -11,6 +11,7 @@ data class PlanPhase(
     val goal: String,
     val proofOfWork: String,
     val fallback: String,
+    val handsOn: String = "",
 )
 
 data class PlanMilestone(val id: String, val due: String, val week: Int, val doneWhen: String)
@@ -56,7 +57,7 @@ data class StudyPlan(
                 arr.put(
                     JSONObject().put("id", p.id).put("name", p.name).put("plannedHours", p.plannedHours)
                         .put("practicePercent", p.practicePercent).put("goal", p.goal)
-                        .put("proofOfWork", p.proofOfWork).put("fallback", p.fallback)
+                        .put("proofOfWork", p.proofOfWork).put("fallback", p.fallback).put("handsOn", p.handsOn)
                 )
             }
         })
@@ -102,7 +103,7 @@ data class StudyPlan(
                     id = it.getString("id"), name = it.getString("name"),
                     plannedHours = it.getInt("plannedHours"), practicePercent = it.getInt("practicePercent"),
                     goal = it.optString("goal"), proofOfWork = it.optString("proofOfWork"),
-                    fallback = it.optString("fallback"),
+                    fallback = it.optString("fallback"), handsOn = it.optString("handsOn"),
                 )
             }
             val milestones = root.getJSONArray("milestones").objects().map {

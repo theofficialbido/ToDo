@@ -288,6 +288,7 @@ object PlanPdfParser {
                 phases[idx] = PlanPhase(
                     id, cur["name"]!!, planned, practice,
                     goal = cur["Goal"] ?: "", proofOfWork = cur["Proof of work"] ?: "", fallback = cur["Fallback"] ?: "",
+                    handsOn = cur["Hands-on"] ?: "",
                 )
             }
             i++

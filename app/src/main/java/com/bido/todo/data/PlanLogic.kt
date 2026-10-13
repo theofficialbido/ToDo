@@ -18,11 +18,27 @@ fun formatMinutes(minutes: Int): String = when {
 }
 
 /** "Study 1h: Command line basics" - the title a plan activity gets in the task list. */
+fun kindLabel(kind: String): String = kindLabels[kind] ?: kind.lowercase().replaceFirstChar { it.uppercase() }
+
 fun planTaskTitle(kind: String, minutes: Int, text: String): String {
-    val label = kindLabels[kind] ?: kind.lowercase().replaceFirstChar { it.uppercase() }
+    val label = kindLabel(kind)
     val hours = formatMinutes(minutes)
     return if (hours.isEmpty()) "$label: $text" else "$label $hours: $text"
 }
+
+// Full URLs, "www." addresses, and bare domains such as "linuxcommand.org/tlcl.php" as the plan PDF writes them.
+private val linkRx = Regex(
+    """(?<![@\w.-])(?:(?:https?://|www\.)[^\s<>()"']+|[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*""" +
+        """\.(?:com|org|net|io|dev|edu|gov|me|co|app|info|tech)\b(?:/[^\s<>()"']*)?)""",
+    RegexOption.IGNORE_CASE,
+)
+
+/** Links mentioned in free text, in order, without trailing punctuation. */
+fun findLinks(text: String): List<String> =
+    linkRx.findAll(text).map { it.value.trimEnd('.', ',', ';', ':', '!', '?') }.distinct().toList()
+
+/** A link as written in the plan, made openable. */
+fun linkUrl(link: String): String = if (link.startsWith("http", ignoreCase = true)) link else "https://$link"
 
 /**
  * The "Behind?" rule: every unfinished plan task moves later by [weeks] weeks, and nothing is left in the past.

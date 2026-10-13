@@ -53,6 +53,7 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -109,6 +110,7 @@ private fun TaskListScreen(vm: MainViewModel, onOpenPlan: () -> Unit) {
     val today by vm.today.collectAsState()
 
     var showAdd by remember { mutableStateOf(false) }
+    var viewing by remember { mutableStateOf<Long?>(null) }
     var editing by remember { mutableStateOf<Task?>(null) }
     var filter by remember { mutableStateOf<String?>(null) }
     var showCompleted by remember { mutableStateOf(false) }
@@ -214,16 +216,16 @@ private fun TaskListScreen(vm: MainViewModel, onOpenPlan: () -> Unit) {
                 }
             }
 
-            taskSection("Overdue", overdue, today, Overdue, onToggle = vm::setDone, onDelete = onDelete, onEdit = { editing = it })
-            taskSection("Today", todayTasks, today, null, onToggle = vm::setDone, onDelete = onDelete, onEdit = { editing = it })
-            taskSection("Upcoming", upcoming, today, null, onToggle = vm::setDone, onDelete = onDelete, onEdit = { editing = it })
+            taskSection("Overdue", overdue, today, Overdue, onToggle = vm::setDone, onDelete = onDelete, onEdit = { viewing = it.id })
+            taskSection("Today", todayTasks, today, null, onToggle = vm::setDone, onDelete = onDelete, onEdit = { viewing = it.id })
+            taskSection("Upcoming", upcoming, today, null, onToggle = vm::setDone, onDelete = onDelete, onEdit = { viewing = it.id })
 
             if (later.isNotEmpty()) {
                 item(key = "h-Later") {
                     CollapsibleHeader("Later (${later.size})", showLater) { showLater = !showLater }
                 }
                 if (showLater) {
-                    taskRows(later, today, false, onToggle = vm::setDone, onDelete = onDelete, onEdit = { editing = it })
+                    taskRows(later, today, false, onToggle = vm::setDone, onDelete = onDelete, onEdit = { viewing = it.id })
                 }
             }
 
@@ -232,7 +234,7 @@ private fun TaskListScreen(vm: MainViewModel, onOpenPlan: () -> Unit) {
                     CollapsibleHeader("Completed (${completed.size})", showCompleted) { showCompleted = !showCompleted }
                 }
                 if (showCompleted) {
-                    taskRows(completed, today, false, onToggle = vm::setDone, onDelete = onDelete, onEdit = { editing = it })
+                    taskRows(completed, today, false, onToggle = vm::setDone, onDelete = onDelete, onEdit = { viewing = it.id })
                 }
             }
         }
@@ -242,7 +244,6 @@ private fun TaskListScreen(vm: MainViewModel, onOpenPlan: () -> Unit) {
         TaskSheet(
             existing = null,
             categories = categories,
-            references = emptyMap(),
             today = today,
             onDismiss = { showAdd = false },
             onSave = { title, day, catId, newCat ->
@@ -251,16 +252,37 @@ private fun TaskListScreen(vm: MainViewModel, onOpenPlan: () -> Unit) {
             },
         )
     }
+    viewing?.let { id ->
+        // Looked up live so ticking it off or editing it shows straight away; gone (deleted) closes the view.
+        val item = (groups.overdue + groups.today + groups.upcoming + groups.later + groups.completed)
+            .firstOrNull { it.task.id == id }
+        if (item == null) {
+            LaunchedEffect(id) { viewing = null }
+        } else {
+            TaskDetailSheet(
+                item = item,
+                plan = plan,
+                today = today,
+                onDismiss = { viewing = null },
+                onToggle = { vm.setDone(id, it) },
+                onEdit = {
+                    viewing = null
+                    editing = item.task
+                },
+            )
+        }
+    }
+    // Edit is opened from the details view, so closing it goes back there.
     editing?.let { task ->
         TaskSheet(
             existing = task,
             categories = categories,
-            references = plan?.references ?: emptyMap(),
             today = today,
-            onDismiss = { editing = null },
+            onDismiss = { editing = null; viewing = task.id },
             onSave = { title, day, catId, newCat ->
                 vm.updateTask(task.id, title, day, catId, newCat)
                 editing = null
+                viewing = task.id
             },
         )
     }
@@ -466,7 +488,7 @@ private fun PlanOfferCard(
     }
 }
 
-private fun dueLabel(dueDay: Long, today: Long): String {
+internal fun dueLabel(dueDay: Long, today: Long): String {
     val diff = dueDay - today
     val date = LocalDate.ofEpochDay(dueDay)
     return when {

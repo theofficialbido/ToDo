@@ -42,12 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.unit.sp
 import com.bido.todo.data.Category
-import com.bido.todo.data.PlanReference
 import com.bido.todo.data.Task
 import java.time.Instant
 import java.time.LocalDate
@@ -60,7 +55,6 @@ import java.time.format.DateTimeFormatter
 fun TaskSheet(
     existing: Task?,
     categories: List<Category>,
-    references: Map<String, PlanReference>,
     today: Long,
     onDismiss: () -> Unit,
     onSave: (title: String, dueDay: Long, categoryId: Long?, newCategory: String) -> Unit,
@@ -107,36 +101,6 @@ fun TaskSheet(
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { save() }),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
-
-            val material = existing?.refList?.mapNotNull { references[it] } ?: emptyList()
-            if (material.isNotEmpty()) {
-                val uriHandler = LocalUriHandler.current
-                Text("Material", style = MaterialTheme.typography.titleSmall)
-                material.forEach { ref ->
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp))
-                            .padding(12.dp),
-                    ) {
-                        Text("${ref.code} · ${ref.topic}", fontWeight = FontWeight.SemiBold)
-                        Text(
-                            ref.material,
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                        if (ref.link.isNotBlank()) {
-                            TextButton(
-                                onClick = {
-                                    val url = if (ref.link.startsWith("http")) ref.link else "https://${ref.link}"
-                                    runCatching { uriHandler.openUri(url) }
-                                },
-                            ) { Text("Open ${ref.link}") }
-                        }
-                    }
-                }
-            }
 
             Text("Due", style = MaterialTheme.typography.titleSmall)
             val quick = listOf("Today" to today, "Tomorrow" to today + 1, "Next week" to today + 7)
