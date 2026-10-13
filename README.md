@@ -137,3 +137,45 @@ The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 - A weekly summary view that mirrors the plan's Thursday review.
 - Export and import of tasks.
 - Importing plans from other layouts (spreadsheets, calendars, free-form PDFs).
+
+---
+
+## ToDoDesk: the Windows companion
+
+A separate Windows app (`desktop/`) that receives your progress from the phone over your home Wi-Fi and answers one question: *am I on track?*
+
+```
+Phone (ToDo)  --Wi-Fi, one way-->  ToDoDesk (Windows)  -->  Claude memory folder
+```
+
+- **Progress dashboard:** status (on track / slightly behind / behind), hours done against planned, days to the exam, this week, every phase, every milestone, overdue and next-up work. When you're behind it tells you how many weeks to shift on the phone and what the exam date becomes.
+- **Weekly review:** a Thursday form (hours actually done, energy, what went well, what got in the way, what you learned, links, next focus), saved with the week.
+- **Portfolio tracker:** write-ups, projects, labs and certificates with status and links. Seeded from the plan's "proof of work" when the first sync arrives.
+- **Charts and history:** planned against done hours per week, the running total, and overdue work over time.
+- **Claude memory folder:** after every sync, review and portfolio change the app rewrites a folder of Markdown, JSON and CSV (`CLAUDE.md`, `progress.md`, `plan.md`, `reviews.md`, `portfolio.md`, `history.csv`) that Claude can read in any future project. Nothing is uploaded; you decide when Claude sees it. **Settings** has a button that copies a ready-made starter prompt.
+
+### Pair the phone
+
+1. Start ToDoDesk, open **Settings**. It shows this PC's address, a port and an 8-character pairing code.
+2. On the phone: Plan screen, **Laptop sync**, enter the address, port and code, switch it on.
+3. The phone then sends a snapshot a few seconds after anything changes, every 30 minutes in the background, and when you tap **Save and sync now**.
+
+The server only answers private-network addresses, needs the pairing code on every request, and accepts snapshots only (the laptop never changes the phone). Windows may ask to allow the app on private networks the first time; allow private only. The connection is plain HTTP on your own network, like the budget helper; the phone app therefore allows cleartext traffic.
+
+### Run and build
+
+```
+./gradlew :desktop:run                    # run from source
+./gradlew :desktop:createDistributable    # app folder with ToDoDesk.exe, no installer needed
+```
+
+The packaged app is written to `desktop/build/compose/binaries/main/app/ToDoDesk/`. Data is kept in `%LOCALAPPDATA%\ToDoDesk`.
+
+### Layout of the repository
+
+| Folder | What it is |
+|---|---|
+| `app/` | Android app |
+| `desktop/` | ToDoDesk, Kotlin and Compose for Desktop |
+| `shared/` | The study-plan model and the phone-to-laptop snapshot format used by both |
+| `tools/` | `extract_plan.ps1`, rebuilds the bundled example plan from a PDF |

@@ -15,6 +15,12 @@ interface TaskDao {
     )
     fun observeAll(): Flow<List<TaskItem>>
 
+    @Query(
+        "SELECT t.*, c.name AS categoryName FROM tasks t " +
+            "LEFT JOIN categories c ON c.id = t.categoryId ORDER BY t.dueDay, t.id"
+    )
+    suspend fun allWithCategory(): List<TaskItem>
+
     @Insert
     suspend fun insert(task: Task): Long
 

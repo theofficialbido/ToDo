@@ -34,6 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -154,6 +155,9 @@ fun PlanScreen(vm: MainViewModel, onBack: () -> Unit) {
                 )
             }
 
+            item { SectionTitle("Laptop sync") }
+            item { SyncCard(vm) }
+
             item { SectionTitle("Reminders") }
             item {
                 ReminderCard(
@@ -248,6 +252,87 @@ private fun HeaderTile(label: String, value: String, modifier: Modifier = Modifi
     ) {
         Text(value, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Text(label, color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun SyncCard(vm: MainViewModel) {
+    val s by vm.sync.collectAsState()
+    val syncing by vm.syncing.collectAsState()
+    var host by remember(s.host) { mutableStateOf(s.host) }
+    var port by remember(s.port) { mutableStateOf(s.port.toString()) }
+    var code by remember(s.code) { mutableStateOf(s.code) }
+    val portNumber = port.toIntOrNull()?.takeIf { it in 1..65535 }
+    val valid = host.isNotBlank() && code.isNotBlank() && portNumber != null
+
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Send progress to my laptop", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "The ToDoDesk Windows app shows this address and a pairing code. Both devices must be on the " +
+                            "same Wi-Fi. Data goes straight to the laptop, never to a server.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = s.enabled,
+                    onCheckedChange = { on -> if (valid || !on) vm.saveSync(on, host, portNumber ?: s.port, code) },
+                    enabled = valid || s.enabled,
+                    modifier = Modifier.padding(start = 12.dp),
+                )
+            }
+            OutlinedTextField(
+                value = host,
+                onValueChange = { host = it.trim() },
+                label = { Text("Laptop address (e.g. 192.168.1.23)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = port,
+                    onValueChange = { port = it.filter(Char::isDigit).take(5) },
+                    label = { Text("Port") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = { code = it.trim().uppercase().take(16) },
+                    label = { Text("Pairing code") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1.4f),
+                )
+            }
+            val status = when {
+                syncing -> "Syncing..."
+                s.lastStatus.isNotEmpty() && s.lastSyncMillis > 0 && s.lastStatus.startsWith("Synced") ->
+                    "${s.lastStatus} at " + java.time.Instant.ofEpochMilli(s.lastSyncMillis)
+                        .atZone(java.time.ZoneId.systemDefault())
+                        .format(DateTimeFormatter.ofPattern("d MMM HH:mm"))
+                s.lastStatus.isNotEmpty() -> s.lastStatus
+                else -> "Not synced yet."
+            }
+            Text(
+                status,
+                fontSize = 13.sp,
+                color = if (!syncing && s.lastStatus.isNotEmpty() && !s.lastStatus.startsWith("Synced")) Warn
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { vm.saveSync(s.enabled, host, portNumber ?: s.port, code); if (!s.enabled) vm.syncNow() },
+                    enabled = valid && !syncing,
+                ) { Text("Save and sync now") }
+            }
+        }
     }
 }
 

@@ -17,10 +17,15 @@ import com.bido.todo.data.TaskGroups
 import com.bido.todo.data.computePlanProgress
 import com.bido.todo.data.computeStats
 import com.bido.todo.data.groupTasks
+import com.bido.todo.sync.LaptopSync
+import com.bido.todo.sync.SyncPrefs
+import com.bido.todo.sync.SyncSettings
 import com.bido.todo.notify.ReminderPrefs
 import com.bido.todo.notify.Reminders
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -169,7 +174,53 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _importResult.value = null
     }
 
+    // ---- laptop sync -------------------------------------------------------------------------------------------
+
+    private val _sync = MutableStateFlow(SyncPrefs.load(app))
+    val sync: StateFlow<SyncSettings> = _sync
+
+    private val _syncing = MutableStateFlow(false)
+    val syncing: StateFlow<Boolean> = _syncing
+
+    fun saveSync(enabled: Boolean, host: String, port: Int, code: String) {
+        val app = getApplication<Application>()
+        SyncPrefs.saveConnection(app, enabled, host, port, code)
+        _sync.value = SyncPrefs.load(app)
+        LaptopSync.schedule(app)
+        if (enabled) syncNow()
+    }
+
+    fun syncNow() {
+        if (_syncing.value) return
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            _syncing.value = true
+            LaptopSync.push(app)
+            _sync.value = SyncPrefs.load(app)
+            _syncing.value = false
+        }
+    }
+
+    @OptIn(FlowPreview::class)
+    private fun startAutoSync() {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            // Push shortly after the list stops changing; the first emission (app start) syncs too.
+            repo.tasks.debounce(4_000).collect {
+                val s = SyncPrefs.load(app)
+                if (s.enabled && s.configured && !_syncing.value) {
+                    _syncing.value = true
+                    LaptopSync.push(app)
+                    _sync.value = SyncPrefs.load(app)
+                    _syncing.value = false
+                }
+            }
+        }
+    }
+
     init {
+        startAutoSync()
+        LaptopSync.schedule(app)
         viewModelScope.launch { _plan.value = runCatching { repo.plan() }.getOrNull() }
         Reminders.apply(app) // keeps the schedule alive after app updates
     }

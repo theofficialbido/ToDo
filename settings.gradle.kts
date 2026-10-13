@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "ToDo"
-include(":app")
+include(":app", ":shared", ":desktop")

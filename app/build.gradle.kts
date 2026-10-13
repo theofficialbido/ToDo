@@ -48,6 +48,7 @@ dependencies {
     ksp(libs.room.compiler)
     implementation(libs.work.runtime)
     implementation(libs.coroutines.android)
+    implementation(project(":shared"))
 
     testImplementation(libs.junit)
     testImplementation(libs.json.test)
