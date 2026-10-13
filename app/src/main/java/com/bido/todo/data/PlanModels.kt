@@ -40,8 +40,58 @@ data class StudyPlan(
 ) {
     /** Name used for the category of a phase's tasks, e.g. "P1 Linux and command line". */
     fun categoryName(phaseId: String): String {
-        val name = phases.firstOrNull { it.id == phaseId }?.name ?: "Kickoff"
-        return "$phaseId $name"
+        val name = phases.firstOrNull { it.id == phaseId }?.name
+            ?: if (phaseId == "P0") "Kickoff" else null
+        return if (name == null) phaseId else "$phaseId $name"
+    }
+
+    /** Same schema [parse] reads, so an imported plan can be stored and reloaded. */
+    fun toJson(): String {
+        val root = JSONObject()
+        root.put("title", title)
+        root.put("start", start)
+        root.put("end", end)
+        root.put("phases", JSONArray().also { arr ->
+            phases.forEach { p ->
+                arr.put(
+                    JSONObject().put("id", p.id).put("name", p.name).put("plannedHours", p.plannedHours)
+                        .put("practicePercent", p.practicePercent).put("goal", p.goal)
+                        .put("proofOfWork", p.proofOfWork).put("fallback", p.fallback)
+                )
+            }
+        })
+        root.put("milestones", JSONArray().also { arr ->
+            milestones.forEach { m ->
+                arr.put(JSONObject().put("id", m.id).put("due", m.due).put("week", m.week).put("doneWhen", m.doneWhen))
+            }
+        })
+        root.put("weeks", JSONArray().also { arr ->
+            items.groupBy { it.weekNo }.toSortedMap().forEach { (n, list) ->
+                arr.put(
+                    JSONObject().put("n", n).put("phaseId", list.first().phaseId).put(
+                        "items",
+                        JSONArray().also { a ->
+                            list.forEach { i ->
+                                a.put(
+                                    JSONObject().put("id", i.id).put("date", i.date).put("kind", i.kind)
+                                        .put("minutes", i.minutes).put("text", i.text)
+                                        .put("refs", JSONArray(i.refs))
+                                )
+                            }
+                        },
+                    )
+                )
+            }
+        })
+        root.put("references", JSONObject().also { o ->
+            references.forEach { (code, r) ->
+                o.put(
+                    code,
+                    JSONObject().put("topic", r.topic).put("material", r.material).put("link", r.link).put("hours", r.hours),
+                )
+            }
+        })
+        return root.toString()
     }
 
     companion object {

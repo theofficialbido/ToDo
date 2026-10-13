@@ -43,7 +43,10 @@ There is no sign-up, no cloud and no tracking. Your tasks are stored on your pho
 Pick an existing job or subject, or type a new one while adding the task. It is remembered for next time, matching is not case-sensitive, and each category keeps its own colour.
 
 ### A study plan that keeps you honest
-The app ships with the *Hands-on Cyber Study Plan v2* (12 Oct 2026 to 2 Sep 2027, aiming at CompTIA Security+ and a public portfolio). One tap on **Load study plan** turns it into:
+
+> **The plan that ships with the app is an example.** It's there so you can see how everything works. To use your own, choose your plan as a PDF (**Import my PDF** on the main screen, or **Import my plan (PDF)** on the Plan screen) and the app builds your dated tasks, milestones and progress from it. No typing, no conversion.
+
+The bundled example is the *Hands-on Cyber Study Plan v2* (12 Oct 2026 to 2 Sep 2027, aiming at CompTIA Security+ and a public portfolio). One tap on **Load example** turns it into:
 
 - **363 dated activities**: study, lab, project, practice and review tasks, each with its planned time and the reference code it relies on.
 - **10 milestones** (M1 to M8, the readiness gate, and the exam) as their own tasks.
@@ -89,13 +92,22 @@ Installing a newer build over an older one keeps your tasks.
 
 ## Using your own plan
 
-The plan isn't hard-coded. It is generated from the PDF by a script, so a new version of the plan can replace it:
+Importing is done on the phone, with a normal file picker:
+
+1. Open the Plan screen (school-cap icon) and tap **Import my plan (PDF)**, or use **Import my PDF** on the main screen.
+2. Choose your PDF. The app reads it on the device. Nothing is uploaded.
+3. Check the preview: title, dates, number of activities, total hours, milestones. Any problems it noticed are listed, for example a week whose hours don't add up.
+4. Tap **Import**. Your plan's tasks are created and the example is replaced. Unfinished tasks of the old plan are removed, finished ones stay in your list as completed tasks, and your own tasks are never touched.
+
+**What the PDF should look like.** The importer understands plans laid out like the example: a heading per week ("Week 3"), the week's date range ("Sat 31 Oct - Fri 6 Nov 2026"), then a row per day ("Mon 2 Nov") with activities such as `STUDY 1h`, `LAB 2h`, `PROJECT`, `PRACTICE`, `REVIEW`, `LIGHT` or `EXAM` and a description. Optional parts are picked up when present: phase descriptions, a milestone table (M1, M2 ... GATE, EXAM), and a references table (R01, R02 ...). Text-based PDFs only: scanned or image-only PDFs and password-protected ones can't be read, and the app says so instead of guessing.
+
+The same rules are available as a script for rebuilding the bundled example:
 
 ```
 powershell -File tools\extract_plan.ps1 -Pdf path\to\plan.pdf
 ```
 
-The script writes `app/src/main/assets/study_plan.json` and checks its own work: the number of day rows, that each week's hours add up to the totals printed in the PDF, and that every reference code resolves. If something doesn't add up, it stops and tells you.
+It checks its own work: the number of day rows, that each week's hours add up to the totals printed in the PDF, and that every reference code resolves. If something doesn't add up, it stops and tells you.
 
 ---
 
@@ -124,4 +136,4 @@ The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 - Recurring tasks and per-task notes.
 - A weekly summary view that mirrors the plan's Thursday review.
 - Export and import of tasks.
-- Importing a plan from a file on the phone rather than bundling it.
+- Importing plans from other layouts (spreadsheets, calendars, free-form PDFs).

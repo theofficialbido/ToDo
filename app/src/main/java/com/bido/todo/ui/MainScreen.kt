@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Button
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import com.bido.todo.data.formatMinutes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -91,6 +92,7 @@ fun MainScreen(vm: MainViewModel) {
     } else {
         TaskListScreen(vm, onOpenPlan = { showPlan = true })
     }
+    PlanImportDialogs(vm)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -100,6 +102,8 @@ private fun TaskListScreen(vm: MainViewModel, onOpenPlan: () -> Unit) {
     val plan by vm.plan.collectAsState()
     val planLoaded by vm.planLoaded.collectAsState()
     val loading by vm.loading.collectAsState()
+    val isExample by vm.planIsExample.collectAsState()
+    val pickPdf = rememberPlanPdfPicker(vm)
     val stats by vm.stats.collectAsState()
     val categories by vm.categories.collectAsState()
     val today by vm.today.collectAsState()
@@ -161,7 +165,9 @@ private fun TaskListScreen(vm: MainViewModel, onOpenPlan: () -> Unit) {
                     PlanOfferCard(
                         title = plan!!.title,
                         taskCount = plan!!.items.size + plan!!.milestones.size,
+                        isExample = isExample,
                         loading = loading,
+                        onImport = pickPdf,
                         onLoad = {
                             vm.loadPlan { added ->
                                 scope.launch {
@@ -419,22 +425,43 @@ private fun CollapsibleHeader(title: String, expanded: Boolean, onToggle: () -> 
 }
 
 @Composable
-private fun PlanOfferCard(title: String, taskCount: Int, loading: Boolean, onLoad: () -> Unit) {
+private fun PlanOfferCard(
+    title: String,
+    taskCount: Int,
+    isExample: Boolean,
+    loading: Boolean,
+    onImport: () -> Unit,
+    onLoad: () -> Unit,
+) {
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
     ) {
         Column(Modifier.padding(16.dp)) {
-            Text("Study plan ready", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
             Text(
-                "$title: add $taskCount dated tasks (activities and milestones) from the plan. " +
-                    "You can shift them later if you fall behind.",
+                if (isExample) "Study plan: example" else "Study plan ready",
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
+            )
+            Text(
+                if (isExample) {
+                    "\"$title\" is an example plan that comes with the app ($taskCount dated tasks). " +
+                        "Load it to see how it works, or import your own plan from a PDF."
+                } else {
+                    "\"$title\": add $taskCount dated tasks (activities and milestones) from the plan. " +
+                        "You can shift them later if you fall behind."
+                },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 13.sp,
                 modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
             )
-            Button(onClick = onLoad, enabled = !loading) { Text(if (loading) "Loading..." else "Load study plan") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onLoad, enabled = !loading) {
+                    Text(if (loading) "Loading..." else if (isExample) "Load example" else "Load study plan")
+                }
+                OutlinedButton(onClick = onImport, enabled = !loading) { Text("Import my PDF") }
+            }
         }
     }
 }

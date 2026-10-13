@@ -1,11 +1,15 @@
 package com.bido.todo.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.bido.todo.data.BannerStats
 import com.bido.todo.data.Category
+import com.bido.todo.data.PlanImportException
+import com.bido.todo.data.PlanPdfParser
 import com.bido.todo.data.PlanProgress
+import com.bido.todo.data.ReplaceOutcome
 import com.bido.todo.data.Repository
 import com.bido.todo.data.StudyPlan
 import com.bido.todo.data.Task
@@ -15,7 +19,9 @@ import com.bido.todo.data.computeStats
 import com.bido.todo.data.groupTasks
 import com.bido.todo.notify.ReminderPrefs
 import com.bido.todo.notify.Reminders
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +31,16 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+
+/** A parsed PDF waiting for the user's OK, with what replacing the current plan would remove. */
+data class ImportPreview(
+    val plan: StudyPlan,
+    val warnings: List<String>,
+    val openPlanTasks: Int,
+    val donePlanTasks: Int,
+) {
+    val replacing: Boolean get() = openPlanTasks + donePlanTasks > 0
+}
 
 /** What the Behind? action did, so the screen can offer Undo. */
 data class ShiftResult(val weeks: Int, val moved: Int, val old: Map<Long, Long>)
@@ -71,6 +87,87 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val reminderEnabled: StateFlow<Boolean> = _reminderEnabled
     private val _reminderHour = MutableStateFlow(ReminderPrefs.hour(app))
     val reminderHour: StateFlow<Int> = _reminderHour
+
+    // ---- importing a plan from a PDF -------------------------------------------------------------------------
+
+    /** True while the bundled example plan is in use (no PDF has been imported). */
+    private val _planIsExample = MutableStateFlow(!repo.isPlanImported())
+    val planIsExample: StateFlow<Boolean> = _planIsExample
+
+    private val _importing = MutableStateFlow(false)
+    val importing: StateFlow<Boolean> = _importing
+
+    private val _importPreview = MutableStateFlow<ImportPreview?>(null)
+    val importPreview: StateFlow<ImportPreview?> = _importPreview
+
+    private val _importError = MutableStateFlow<String?>(null)
+    val importError: StateFlow<String?> = _importError
+
+    private val _importResult = MutableStateFlow<ReplaceOutcome?>(null)
+    val importResult: StateFlow<ReplaceOutcome?> = _importResult
+
+    /** Reads and parses the chosen PDF, then shows a preview to confirm. Nothing changes until [confirmImport]. */
+    fun readPlanPdf(uri: Uri) {
+        if (_importing.value) return
+        viewModelScope.launch {
+            _importing.value = true
+            try {
+                val parsed = withContext(Dispatchers.IO) {
+                    val bytes = readLimited(uri)
+                    PlanPdfParser.parse(bytes)
+                }
+                val (open, done) = repo.planTaskCounts()
+                _importPreview.value = ImportPreview(parsed.plan, parsed.warnings, open, done)
+            } catch (e: PlanImportException) {
+                _importError.value = e.message ?: "Could not import this PDF."
+            } catch (e: Exception) {
+                _importError.value = "Could not read this file. Pick a different PDF."
+            } finally {
+                _importing.value = false
+            }
+        }
+    }
+
+    private fun readLimited(uri: Uri): ByteArray {
+        val limit = 30 * 1024 * 1024
+        val input = getApplication<Application>().contentResolver.openInputStream(uri)
+            ?: throw PlanImportException("Could not open that file.")
+        input.use { stream ->
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = stream.read(buf)
+                if (n < 0) break
+                out.write(buf, 0, n)
+                if (out.size() > limit) throw PlanImportException("This PDF is too large (limit 30 MB).")
+            }
+            return out.toByteArray()
+        }
+    }
+
+    fun confirmImport() {
+        val preview = _importPreview.value ?: return
+        _importPreview.value = null
+        viewModelScope.launch {
+            _importing.value = true
+            try {
+                val outcome = repo.replacePlan(preview.plan)
+                _plan.value = preview.plan
+                _planIsExample.value = false
+                _importResult.value = outcome
+            } catch (e: Exception) {
+                _importError.value = "The plan could not be saved. Nothing was changed."
+            } finally {
+                _importing.value = false
+            }
+        }
+    }
+
+    fun dismissImport() {
+        _importPreview.value = null
+        _importError.value = null
+        _importResult.value = null
+    }
 
     init {
         viewModelScope.launch { _plan.value = runCatching { repo.plan() }.getOrNull() }

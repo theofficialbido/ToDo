@@ -86,6 +86,9 @@ fun PlanScreen(vm: MainViewModel, onBack: () -> Unit) {
     val today by vm.today.collectAsState()
     val reminderOn by vm.reminderEnabled.collectAsState()
     val reminderHour by vm.reminderHour.collectAsState()
+    val isExample by vm.planIsExample.collectAsState()
+    val importing by vm.importing.collectAsState()
+    val pickPdf = rememberPlanPdfPicker(vm)
 
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -139,6 +142,16 @@ fun PlanScreen(vm: MainViewModel, onBack: () -> Unit) {
                 items(p.phases, key = { it.id }) { PhaseCard(it, today) }
                 item { SectionTitle("Milestones") }
                 items(p.milestones, key = { it.id }) { MilestoneRow(it, today) }
+            }
+
+            item { SectionTitle("Your plan") }
+            item {
+                PlanSourceCard(
+                    title = plan?.title,
+                    isExample = isExample,
+                    busy = importing,
+                    onImport = pickPdf,
+                )
             }
 
             item { SectionTitle("Reminders") }
@@ -235,6 +248,35 @@ private fun HeaderTile(label: String, value: String, modifier: Modifier = Modifi
     ) {
         Text(value, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Text(label, color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun PlanSourceCard(title: String?, isExample: Boolean, busy: Boolean, onImport: () -> Unit) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                if (isExample) "Example plan" else "Imported plan",
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                if (isExample) {
+                    "\"${title ?: "Study plan"}\" ships with the app so you can see how it works. " +
+                        "To use your own, choose your plan as a PDF and the app builds your dated tasks from it."
+                } else {
+                    "\"${title ?: "Study plan"}\" was imported from your PDF. Choosing another PDF replaces it: " +
+                        "unfinished plan tasks are swapped, finished ones stay in your list."
+                },
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+            )
+            Button(onClick = onImport, enabled = !busy) { Text("Import my plan (PDF)") }
+        }
     }
 }
 

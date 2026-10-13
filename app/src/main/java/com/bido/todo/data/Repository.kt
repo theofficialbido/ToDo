@@ -58,6 +58,13 @@ class Repository(context: Context) {
     /** Adds the bundled study plan's tasks (idempotent). Returns how many were created. */
     suspend fun loadPlan(): Int = PlanLoader.load(appContext, db)
 
+    fun isPlanImported(): Boolean = PlanLoader.isImported(appContext)
+
+    /** (unfinished, finished) plan tasks currently in the list, for the import confirmation. */
+    suspend fun planTaskCounts(): Pair<Int, Int> = db.tasks().countOpenPlan() to db.tasks().countDonePlan()
+
+    suspend fun replacePlan(plan: StudyPlan): ReplaceOutcome = PlanLoader.replaceWith(appContext, db, plan)
+
     /** "Behind?" - pushes every unfinished plan task [weeks] later. Returns the old due days, for Undo. */
     suspend fun shiftPlan(weeks: Int, today: Long): Map<Long, Long> = db.withTransaction {
         val open = db.tasks().openPlanTasks()
