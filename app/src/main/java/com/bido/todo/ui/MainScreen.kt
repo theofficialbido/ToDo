@@ -104,7 +104,7 @@ private enum class Screen { TASKS, PLAN, SETTINGS }
 @Composable
 fun MainScreen(vm: MainViewModel, openRequest: String?, onHandled: () -> Unit) {
     var screen by rememberSaveable { mutableStateOf(Screen.TASKS) }
-    var newTask by remember { mutableStateOf(false) }
+    var newTask by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(openRequest) {
         if (openRequest == "task") {
             screen = Screen.TASKS
@@ -149,11 +149,11 @@ private fun TaskListScreen(
     val sync by vm.sync.collectAsState()
     val syncing by vm.syncing.collectAsState()
 
-    var viewing by remember { mutableStateOf<Long?>(null) }
-    var editing by remember { mutableStateOf<Task?>(null) }
-    var filter by remember { mutableStateOf<String?>(null) }
-    var showCompleted by remember { mutableStateOf(false) }
-    var showLater by remember { mutableStateOf(false) }
+    var viewing by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editing by rememberSaveable { mutableStateOf<Long?>(null) }
+    var filter by rememberSaveable { mutableStateOf<String?>(null) }
+    var showCompleted by rememberSaveable { mutableStateOf(false) }
+    var showLater by rememberSaveable { mutableStateOf(false) }
 
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -333,10 +333,10 @@ private fun TaskListScreen(
             },
         )
     }
+    val allItems = groups.overdue + groups.today + groups.upcoming + groups.later + groups.completed
     viewing?.let { id ->
         // Looked up live so ticking it off or editing it shows straight away; gone (deleted) closes the view.
-        val item = (groups.overdue + groups.today + groups.upcoming + groups.later + groups.completed)
-            .firstOrNull { it.task.id == id }
+        val item = allItems.firstOrNull { it.task.id == id }
         if (item == null) {
             LaunchedEffect(id) { viewing = null }
         } else {
@@ -348,13 +348,18 @@ private fun TaskListScreen(
                 onToggle = { vm.setDone(id, it) },
                 onEdit = {
                     viewing = null
-                    editing = item.task
+                    editing = item.task.id
                 },
             )
         }
     }
-    // Edit is opened from the details view, so closing it goes back there.
-    editing?.let { task ->
+    // Edit is opened from the details view, so closing it goes back there. Kept by id, so it survives rotation.
+    editing?.let { id ->
+        val task = allItems.firstOrNull { it.task.id == id }?.task
+        if (task == null) {
+            LaunchedEffect(id) { editing = null }
+            return@let
+        }
         TaskSheet(
             existing = task,
             categories = categories,

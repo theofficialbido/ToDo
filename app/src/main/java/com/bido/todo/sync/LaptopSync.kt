@@ -133,21 +133,46 @@ object LaptopSync {
         WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(WORK_NOW, ExistingWorkPolicy.REPLACE, request)
     }
 
-    /** A request to [path] on BaseCamp at [address] ("host:port"), carrying the pairing code. */
-    internal fun open(address: String, code: String, path: String, connectMs: Int = 4_000): HttpURLConnection =
-        (URL("http://$address$path").openConnection() as HttpURLConnection).apply {
+    /** A request on its way to BaseCamp, and the nonce its reply must prove (see [fromLaptop]). */
+    internal class Signed(val conn: HttpURLConnection, private val code: String, private val nonce: String) {
+        /** True if the reply came from BaseCamp with this code, not from some other device on that address. */
+        fun fromLaptop(): Boolean = RequestSigner.provesCode(conn.getHeaderField(RequestSigner.PROOF), code, nonce)
+
+        /** Why a 401 was given: a wrong code, or a phone clock too far off for the signature to count. */
+        fun refusal(): String {
+            val body = runCatching { conn.errorStream?.bufferedReader()?.use { it.readText() } }.getOrNull().orEmpty()
+            return if (body.contains("\"clock\"")) "The phone's clock is off. Set it to automatic time, then try again."
+            else "The laptop rejected the pairing code."
+        }
+    }
+
+    /**
+     * A request to [path] on BaseCamp at [address] ("host:port"), signed with the pairing code; the code itself is never
+     * sent. A [body] is signed here and must then be written unchanged by the caller.
+     */
+    internal fun open(
+        address: String, code: String, path: String, method: String = "GET", body: ByteArray? = null, connectMs: Int = 4_000,
+    ): Signed {
+        val url = URL("http://$address$path")
+        val conn = (url.openConnection() as HttpURLConnection).apply {
             connectTimeout = connectMs
             readTimeout = 10_000
-            setRequestProperty("Authorization", "Bearer $code")
+            requestMethod = method
         }
+        val nonce = RequestSigner.newNonce()
+        RequestSigner.headers(code, method, url.file, body, nonce).forEach { (k, v) -> conn.setRequestProperty(k, v) }
+        return Signed(conn, code, nonce)
+    }
 
-    /** True if BaseCamp at [address] answers and takes the code; false if nothing answers there. */
+    /** True if BaseCamp at [address] answers and takes the code; false if nothing (or something else) answers there. */
     private fun answers(address: String, code: String): Boolean {
-        val conn = try { open(address, code, "/api/ping", connectMs = 2_500) } catch (_: IOException) { return false }
+        val signed = try { open(address, code, "/api/ping", connectMs = 2_500) } catch (_: IOException) { return false }
+        val conn = signed.conn
         try {
             return when (val status = conn.responseCode) {
-                200 -> true
-                401 -> throw LaptopRefused("The laptop rejected the pairing code.")
+                // Only a reply that proves the code is BaseCamp; anything else is another device on that address.
+                200 -> signed.fromLaptop()
+                401 -> throw LaptopRefused(signed.refusal())
                 // Anything else is some other service on that address (a stale last address, say): try the next one.
                 else -> false
             }
@@ -231,20 +256,22 @@ object LaptopSync {
             } else {
                 val snap = snapshot(context)
                 val body = SyncJson.encode(snap).toByteArray(Charsets.UTF_8)
-                val conn = open(address, s.code, "/api/todo/sync")
+                val signed = open(address, s.code, "/api/todo/sync", method = "POST", body = body)
+                val conn = signed.conn
                 try {
-                    conn.requestMethod = "POST"
                     conn.doOutput = true
                     conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
                     conn.setFixedLengthStreamingMode(body.size)
                     conn.outputStream.use { it.write(body) }
                     when (val code = conn.responseCode) {
-                        200 -> {
+                        200 -> if (!signed.fromLaptop()) {
+                            PushResult.Failed("That address is not BaseCamp with this code.", retry = true)
+                        } else {
                             val reply = SyncReplyJson.decode(conn.inputStream.bufferedReader().use { it.readText() })
                             SelfUpdater.onOffer(context, reply.update)
                             PushResult.Ok(snap.tasks.size)
                         }
-                        401 -> PushResult.Failed("The laptop rejected the pairing code.")
+                        401 -> PushResult.Failed(signed.refusal())
                         else -> PushResult.Failed("The laptop answered with error $code.")
                     }
                 } finally {

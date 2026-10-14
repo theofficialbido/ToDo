@@ -144,7 +144,7 @@ private fun SyncCard(vm: MainViewModel) {
                 )
                 OutlinedTextField(
                     value = code,
-                    onValueChange = { code = it.trim().uppercase().take(16) },
+                    onValueChange = { code = it.trim().uppercase().take(24) },
                     label = { Text("BaseCamp code") },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),

@@ -21,7 +21,7 @@ Plans break on contact with real life. ToDo has a **Behind? Shift the plan** but
 The app can load a full study plan as dated tasks, one per activity, and show phase-by-phase progress, milestones, and hours done against hours planned. The plan lives where you already look every day.
 
 **"I don't want another account, another subscription, or my data on someone's server."**
-There is no sign-up, no cloud and no tracking. Your tasks are stored on your phone and nowhere else.
+There is no sign-up, no cloud and no tracking. Your tasks are stored on your phone, and on your own laptop if you turn on laptop sync. Android backup is switched off, so nothing goes to Google and nothing is copied when you set up a new phone: a new phone starts with an empty list. Laptop sync only goes from the phone to the laptop, so BaseCamp keeps a copy but can't restore it to a phone.
 
 ---
 

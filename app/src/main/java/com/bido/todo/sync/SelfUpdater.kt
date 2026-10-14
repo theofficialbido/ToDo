@@ -66,10 +66,12 @@ object SelfUpdater {
         check(s.configured) { "Laptop sync is not set up" }
         dest.parentFile?.mkdirs()
         val address = LaptopSync.reach(context) ?: throw IOException("Laptop not reachable on this network")
-        val conn = LaptopSync.open(address, s.code, "/api/todo/app/apk")
+        val signed = LaptopSync.open(address, s.code, "/api/todo/app/apk")
+        val conn = signed.conn
         try {
             conn.readTimeout = 30_000
             if (conn.responseCode != 200) throw IOException("The laptop answered with error ${conn.responseCode}")
+            if (!signed.fromLaptop()) throw IOException("That address is not BaseCamp with this code")
             val tmp = File(dest.path + ".part")
             conn.inputStream.use { input -> tmp.outputStream().use { input.copyTo(it) } }
             if (!tmp.renameTo(dest)) { dest.delete(); tmp.renameTo(dest) }

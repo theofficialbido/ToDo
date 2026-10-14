@@ -37,10 +37,11 @@ object Updater {
         val (installedCode, installedName) = installedVersion(context)
         try {
             val address = LaptopSync.reach(context, force) ?: return@withContext UpdateCheck.Failed("Laptop not reachable on this network")
-            val conn = LaptopSync.open(address, s.code, "/api/todo/app/version")
+            val signed = LaptopSync.open(address, s.code, "/api/todo/app/version")
+            val conn = signed.conn
             try {
                 when (val status = conn.responseCode) {
-                    200 -> {
+                    200 -> if (!signed.fromLaptop()) UpdateCheck.Failed("That address is not BaseCamp with this code") else {
                         val o = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
                         val code = o.getLong("versionCode")
                         val name = o.optString("versionName", code.toString())
@@ -48,7 +49,7 @@ object Updater {
                         else UpdateCheck.UpToDate("$installedName (build $installedCode)")
                     }
                     404 -> UpdateCheck.Failed("No update published on the laptop yet")
-                    401 -> UpdateCheck.Failed("The laptop rejected the pairing code")
+                    401 -> UpdateCheck.Failed(signed.refusal().removeSuffix("."))
                     else -> UpdateCheck.Failed("The laptop answered with error $status")
                 }
             } finally {

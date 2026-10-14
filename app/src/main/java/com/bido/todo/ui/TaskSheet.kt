@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -59,11 +60,11 @@ fun TaskSheet(
     onDismiss: () -> Unit,
     onSave: (title: String, dueDay: Long, categoryId: Long?, newCategory: String) -> Unit,
 ) {
-    var title by remember { mutableStateOf(existing?.title ?: "") }
-    var dueDay by remember { mutableLongStateOf(existing?.dueDay ?: today) }
-    var categoryId by remember { mutableStateOf(existing?.categoryId) }
-    var newCategory by remember { mutableStateOf("") }
-    var showPicker by remember { mutableStateOf(false) }
+    var title by rememberSaveable { mutableStateOf(existing?.title ?: "") }
+    var dueDay by rememberSaveable { mutableLongStateOf(existing?.dueDay ?: today) }
+    var categoryId by rememberSaveable { mutableStateOf(existing?.categoryId) }
+    var newCategory by rememberSaveable { mutableStateOf("") }
+    var showPicker by rememberSaveable { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
 
     LaunchedEffect(Unit) { if (existing == null) focus.requestFocus() }
