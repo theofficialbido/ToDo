@@ -215,17 +215,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * closed by then (as the Budget app does after a save).
      */
     private suspend fun pushNow() {
-        if (_syncing.value) return
+        if (_syncing.value) {
+            pushAgain = true // a change landed mid-sync; send it once this one is done
+            return
+        }
         val app = getApplication<Application>()
         _syncing.value = true
         try {
-            val result = LaptopSync.push(app)
-            if (result is PushResult.Failed && result.retry) LaptopSync.requestSoon(app)
-            _sync.value = SyncPrefs.load(app)
+            do {
+                pushAgain = false
+                val result = LaptopSync.push(app)
+                if (result is PushResult.Failed && result.retry) LaptopSync.requestSoon(app)
+                _sync.value = SyncPrefs.load(app)
+            } while (pushAgain && result !is PushResult.Failed)
         } finally {
             _syncing.value = false
         }
     }
+
+    private var pushAgain = false
 
     /**
      * Called every time the app comes to the foreground (cold start or back from the background): syncs, then asks the
@@ -296,7 +304,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         startAutoSync()
         LaptopSync.schedule(app)
         viewModelScope.launch { _plan.value = runCatching { repo.plan() }.getOrNull() }
-        Reminders.apply(app) // keeps the schedule alive after app updates
+        Reminders.apply(app, replace = false) // keeps the schedule alive after app updates
     }
 
     fun loadPlan(onDone: (Int) -> Unit) {

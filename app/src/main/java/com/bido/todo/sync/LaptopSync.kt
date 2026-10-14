@@ -148,7 +148,8 @@ object LaptopSync {
             return when (val status = conn.responseCode) {
                 200 -> true
                 401 -> throw LaptopRefused("The laptop rejected the pairing code.")
-                else -> throw LaptopRefused("The laptop answered with error $status.")
+                // Anything else is some other service on that address (a stale last address, say): try the next one.
+                else -> false
             }
         } catch (e: LaptopRefused) {
             throw e

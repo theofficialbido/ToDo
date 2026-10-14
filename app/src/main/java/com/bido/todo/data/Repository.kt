@@ -39,7 +39,7 @@ class Repository(context: Context) {
 
     /** Puts a deleted task back (same id), used by the Undo action. */
     suspend fun restore(task: Task) {
-        db.tasks().insert(task)
+        db.tasks().restore(task)
     }
 
     suspend fun setDone(id: Long, done: Boolean, today: Long) {

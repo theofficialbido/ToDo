@@ -199,7 +199,7 @@ private fun TaskListScreen(
         val refresh = rememberPullToRefreshState()
         PullToRefreshBox(
             isRefreshing = syncing,
-            onRefresh = { if (sync.configured) vm.syncNow() else onOpenSettings() },
+            onRefresh = { if (sync.enabled && sync.configured) vm.syncNow() else onOpenSettings() },
             state = refresh,
             modifier = Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()),
             indicator = {
@@ -439,7 +439,7 @@ private fun EmptyState(title: String, subtitle: String) {
 @Composable
 private fun Banner(stats: BannerStats, today: Long, onOpenPlan: () -> Unit, onOpenSettings: () -> Unit) {
     val date = LocalDate.ofEpochDay(today).format(DateTimeFormatter.ofPattern("EEEE, d MMMM"))
-    val hour = remember(today) { LocalTime.now().hour }
+    val hour = LocalTime.now().hour
     val greeting = when {
         hour < 12 -> "Good morning"
         hour < 18 -> "Good afternoon"

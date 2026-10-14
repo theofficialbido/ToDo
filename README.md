@@ -156,7 +156,7 @@ The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
 A separate Windows app, kept in its own project (`../BaseCamp`), shows your progress on the laptop and tells you whether you're on track: status, phases and milestones, weekly reviews, a portfolio tracker, charts, and a memory folder that Claude can read in later projects.
 
-The phone sends it a snapshot over your home Wi-Fi (one way, paired with a code). To set it up, open the Plan screen, **Laptop sync**, and enter the address, port and code that BaseCamp shows in its Settings.
+The phone sends it a snapshot over your home Wi-Fi (one way, paired with a code). To set it up, open **Settings** (the gear icon), **Laptop sync**, and enter the address, port and code that BaseCamp shows in its Settings.
 
 The snapshot format is defined by two files in this project, which BaseCamp keeps copies of:
 

@@ -21,8 +21,8 @@ import com.bido.todo.data.AppDatabase
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZonedDateTime
 
 /** Settings for the daily reminder, kept in SharedPreferences. */
 object ReminderPrefs {
@@ -51,19 +51,21 @@ object Reminders {
     private const val NOTIFICATION_ID = 1001
 
     /** Applies the saved settings: schedules the next run, or cancels everything when switched off. */
-    fun apply(context: Context) {
+    fun apply(context: Context, replace: Boolean = true) {
         val wm = WorkManager.getInstance(context.applicationContext)
         if (!ReminderPrefs.enabled(context)) {
             wm.cancelUniqueWork(WORK_NAME)
             return
         }
-        val now = LocalDateTime.now()
-        var next = now.toLocalDate().atTime(LocalTime.of(ReminderPrefs.hour(context), 0))
+        // Zoned, so the delay is right across a DST change.
+        val now = ZonedDateTime.now()
+        var next = now.toLocalDate().atTime(LocalTime.of(ReminderPrefs.hour(context), 0)).atZone(now.zone)
         if (!next.isAfter(now)) next = next.plusDays(1)
         val request = OneTimeWorkRequestBuilder<ReminderWorker>()
             .setInitialDelay(Duration.between(now, next))
             .build()
-        wm.enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, request)
+        // KEEP when just opening the app: replacing would push a reminder that is running late to tomorrow.
+        wm.enqueueUniqueWork(WORK_NAME, if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, request)
     }
 
     fun canNotify(context: Context): Boolean =
@@ -117,8 +119,11 @@ object Reminders {
 
 class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        Reminders.post(applicationContext, always = false)
-        Reminders.apply(applicationContext) // schedule tomorrow's
+        try {
+            Reminders.post(applicationContext, always = false)
+        } finally {
+            Reminders.apply(applicationContext) // schedule tomorrow's, even if today's could not be posted
+        }
         return Result.success()
     }
 }

@@ -24,6 +24,10 @@ interface TaskDao {
     @Insert
     suspend fun insert(task: Task): Long
 
+    /** Undo puts a row back under its old id; REPLACE so a plan task re-created meanwhile does not crash it. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun restore(task: Task): Long
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAll(tasks: List<Task>): List<Long>
 

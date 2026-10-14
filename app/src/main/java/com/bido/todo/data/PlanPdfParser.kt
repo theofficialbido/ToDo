@@ -217,7 +217,7 @@ object PlanPdfParser {
                 val hoursText = kindMatch.groupValues[2]
                 val minutes = if (hoursText.isEmpty()) 0 else Math.round(hoursText.toDouble() * 60).toInt()
                 item = ItemAcc(
-                    id = "w%02d-%s-%d".format(w.n, d, idx),
+                    id = "w%02d-%s-%d".format(java.util.Locale.ROOT, w.n, d, idx),
                     date = d.toString(), kind = kindMatch.groupValues[1], minutes = minutes,
                     weekNo = w.n, phaseId = w.phaseId,
                 )
@@ -238,7 +238,7 @@ object PlanPdfParser {
         return weeks.filter { it.items.isNotEmpty() }
     }
 
-    private fun fmt(h: Double) = if (h % 1.0 == 0.0) h.toInt().toString() else "%.1f".format(h)
+    private fun fmt(h: Double) = if (h % 1.0 == 0.0) h.toInt().toString() else "%.1f".format(java.util.Locale.ROOT, h)
 
     private fun iso(full: String): String? {
         val m = fullDateRx.find(full) ?: return null
