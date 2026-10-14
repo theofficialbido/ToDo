@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">Today\'s tasks, with a button to add a new one</string>
+    <string name="shortcut_task">New task</string>
+    <string name="shortcut_task_long">Add a new task</string>
+</resources>

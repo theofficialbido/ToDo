@@ -83,7 +83,7 @@ class Repository(context: Context) {
         }
     }
 
-    private companion object {
+    companion object {
         const val KEY_ALL_TIME = "all_time_done"
     }
 }

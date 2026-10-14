@@ -38,6 +38,10 @@ object ReminderPrefs {
         prefs(context).edit().putBoolean(KEY_ENABLED, enabled).putInt(KEY_HOUR, hour).apply()
     }
 
+    /** The one-time "remind you each morning?" question has been shown. */
+    fun asked(context: Context) = prefs(context).getBoolean("asked", false)
+    fun markAsked(context: Context) = prefs(context).edit().putBoolean("asked", true).apply()
+
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 }
 

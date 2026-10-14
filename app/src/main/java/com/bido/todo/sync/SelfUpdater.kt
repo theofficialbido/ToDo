@@ -23,8 +23,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * Installs the new build the laptop offers in its answer to a sync ("Update phone" in BaseCamp). The APK has the same
@@ -63,15 +61,14 @@ object SelfUpdater {
     }
 
     /** Streams the published APK from the laptop to [dest]. */
-    internal fun download(context: Context, dest: File) {
+    internal suspend fun download(context: Context, dest: File) {
         val s = SyncPrefs.load(context)
         check(s.configured) { "Laptop sync is not set up" }
         dest.parentFile?.mkdirs()
-        val conn = URL("http://${s.host}:${s.port}/api/todo/app/apk").openConnection() as HttpURLConnection
+        val address = LaptopSync.reach(context) ?: throw IOException("Laptop not reachable on this network")
+        val conn = LaptopSync.open(address, s.code, "/api/todo/app/apk")
         try {
-            conn.connectTimeout = 4_000
             conn.readTimeout = 30_000
-            conn.setRequestProperty("Authorization", "Bearer ${s.code}")
             if (conn.responseCode != 200) throw IOException("The laptop answered with error ${conn.responseCode}")
             val tmp = File(dest.path + ".part")
             conn.inputStream.use { input -> tmp.outputStream().use { input.copyTo(it) } }
@@ -184,9 +181,9 @@ class SelfUpdateReceiver : BroadcastReceiver() {
             }
             Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 SelfUpdater.clearNotification(context)
-                WorkManager.getInstance(context.applicationContext)
-                    .enqueue(OneTimeWorkRequestBuilder<SyncWorker>().build())
+                // the new build swaps in the Wi-Fi-only periodic job, then syncs so the laptop sees the new version
                 LaptopSync.schedule(context)
+                LaptopSync.requestSoon(context)
             }
         }
     }

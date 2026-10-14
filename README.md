@@ -66,13 +66,25 @@ Open a plan task and you get the **material** for it: what to read or watch, how
 Missed a week of classes or had a heavy stretch at work? Choose 1 to 4 weeks and every unfinished plan task moves later by that amount. Finished tasks stay put, nothing is left in the past, your own tasks are untouched, and you see the new exam date before you confirm. **Undo** is one tap away.
 
 ### Gentle reminders
-Switch on the daily reminder and pick an hour. You get a morning notification listing what's due, and on Thursdays a nudge to review the week. Everything runs on the device.
+On first use the app asks once whether to send a morning reminder. You can switch it on or off and pick the hour in **Settings** (the gear in the banner), where there is also a test button. You get a morning notification listing what's due, and on Thursdays a nudge to review the week. Everything runs on the device.
+
+### On your home screen
+- A **widget** with today's tasks (how many are done, how many are left, anything overdue) and a **+ New task** button.
+- Long-press the app icon for a **New task** shortcut.
+
+### Settings and updates
+Settings has three sections, laid out the same way as in the Budget app:
+- **Laptop:** sync with BaseCamp, find the laptop automatically on whatever Wi-Fi you're on (or use a backup address), and enter the BaseCamp code (the same one the Budget app uses).
+- **App updates:** the installed version, **Check for update**, and **Download and install**. Each time the app opens it also asks the laptop whether there is a newer build, and an **Update available** card appears on the main screen when there is. Updates install over the app and keep all your tasks.
+- **Reminders:** see above.
+
+When sync is on, the main screen shows when the last sync happened, with a **Sync now** button. You can also pull the list down to sync.
 
 ---
 
 ## Private by design
 
-- No account, no network access, no analytics.
+- No account, no cloud, no analytics. The only network traffic is the optional sync to your own laptop over your home Wi-Fi.
 - Tasks, categories and progress are stored locally on your phone.
 - The study plan is bundled inside the app. Loading it doesn't touch the internet. (Only the material links you tap open in your browser.)
 

@@ -1,11 +1,26 @@
 package com.bido.todo.ui
 
+import android.Manifest
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
+import com.bido.todo.notify.ReminderPrefs
+import com.bido.todo.notify.Reminders
+import com.bido.todo.sync.UpdateCheck
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Button
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import com.bido.todo.data.formatMinutes
 import androidx.compose.foundation.background
@@ -63,7 +78,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -84,21 +98,44 @@ import java.util.Locale
 
 private val Overdue = Color(0xFFD64545)
 
+private enum class Screen { TASKS, PLAN, SETTINGS }
+
+/** [openRequest] comes from the widget and the launcher shortcut: "task" opens the New task sheet. */
 @Composable
-fun MainScreen(vm: MainViewModel) {
-    var showPlan by remember { mutableStateOf(false) }
-    if (showPlan) {
-        BackHandler { showPlan = false }
-        PlanScreen(vm, onBack = { showPlan = false })
-    } else {
-        TaskListScreen(vm, onOpenPlan = { showPlan = true })
+fun MainScreen(vm: MainViewModel, openRequest: String?, onHandled: () -> Unit) {
+    var screen by rememberSaveable { mutableStateOf(Screen.TASKS) }
+    var newTask by remember { mutableStateOf(false) }
+    LaunchedEffect(openRequest) {
+        if (openRequest == "task") {
+            screen = Screen.TASKS
+            newTask = true
+        }
+        if (openRequest != null) onHandled()
+    }
+    BackHandler(enabled = screen != Screen.TASKS) { screen = Screen.TASKS }
+    when (screen) {
+        Screen.TASKS -> TaskListScreen(
+            vm,
+            onOpenPlan = { screen = Screen.PLAN },
+            onOpenSettings = { screen = Screen.SETTINGS },
+            showAdd = newTask,
+            onShowAdd = { newTask = it },
+        )
+        Screen.PLAN -> PlanScreen(vm, onBack = { screen = Screen.TASKS })
+        Screen.SETTINGS -> SettingsScreen(vm, onBack = { screen = Screen.TASKS })
     }
     PlanImportDialogs(vm)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TaskListScreen(vm: MainViewModel, onOpenPlan: () -> Unit) {
+private fun TaskListScreen(
+    vm: MainViewModel,
+    onOpenPlan: () -> Unit,
+    onOpenSettings: () -> Unit,
+    showAdd: Boolean,
+    onShowAdd: (Boolean) -> Unit,
+) {
     val groups by vm.groups.collectAsState()
     val plan by vm.plan.collectAsState()
     val planLoaded by vm.planLoaded.collectAsState()
@@ -108,8 +145,10 @@ private fun TaskListScreen(vm: MainViewModel, onOpenPlan: () -> Unit) {
     val stats by vm.stats.collectAsState()
     val categories by vm.categories.collectAsState()
     val today by vm.today.collectAsState()
+    val update by vm.update.collectAsState()
+    val sync by vm.sync.collectAsState()
+    val syncing by vm.syncing.collectAsState()
 
-    var showAdd by remember { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<Long?>(null) }
     var editing by remember { mutableStateOf<Task?>(null) }
     var filter by remember { mutableStateOf<String?>(null) }
@@ -118,6 +157,7 @@ private fun TaskListScreen(vm: MainViewModel, onOpenPlan: () -> Unit) {
 
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
 
     // A filter on a category that no longer exists would hide everything.
     val activeFilter = filter?.takeIf { f -> categories.any { it.name == f } }
@@ -147,7 +187,7 @@ private fun TaskListScreen(vm: MainViewModel, onOpenPlan: () -> Unit) {
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { showAdd = true },
+                onClick = { onShowAdd(true) },
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
                 text = { Text("New task") },
                 containerColor = MaterialTheme.colorScheme.primary,
@@ -155,12 +195,50 @@ private fun TaskListScreen(vm: MainViewModel, onOpenPlan: () -> Unit) {
             )
         },
     ) { padding ->
-        LazyColumn(
+        // Pull down to sync with the laptop, as in the Budget app.
+        val refresh = rememberPullToRefreshState()
+        PullToRefreshBox(
+            isRefreshing = syncing,
+            onRefresh = { if (sync.configured) vm.syncNow() else onOpenSettings() },
+            state = refresh,
             modifier = Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()),
+            indicator = {
+                PullToRefreshDefaults.Indicator(
+                    state = refresh, isRefreshing = syncing,
+                    modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding(),
+                )
+            },
+        ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item(key = "banner") { Banner(stats, today, onOpenPlan) }
+            item(key = "banner") { Banner(stats, today, onOpenPlan, onOpenSettings) }
+
+            (update as? UpdateCheck.Available)?.let { available ->
+                item(key = "update") {
+                    NoticeCard(
+                        Icons.Filled.SystemUpdate,
+                        MaterialTheme.colorScheme.secondary,
+                        Modifier.padding(horizontal = 16.dp, vertical = 4.dp).clickable(onClick = onOpenSettings),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Update available (${available.info.versionName})", fontWeight = FontWeight.SemiBold)
+                                Text("Your tasks are kept.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            TextButton(onClick = onOpenSettings) { Text("Install") }
+                        }
+                    }
+                }
+            }
+
+            if (sync.enabled) {
+                item(key = "sync") {
+                    SyncRow(sync.lastStatus, sync.lastSyncMillis, syncing, Modifier.padding(horizontal = 16.dp)) { vm.syncNow() }
+                }
+            }
 
             if (planLoaded == false && plan != null) {
                 item(key = "plan-card") {
@@ -238,17 +316,20 @@ private fun TaskListScreen(vm: MainViewModel, onOpenPlan: () -> Unit) {
                 }
             }
         }
+        }
     }
+
+    AskForReminderOnce(vm)
 
     if (showAdd) {
         TaskSheet(
             existing = null,
             categories = categories,
             today = today,
-            onDismiss = { showAdd = false },
+            onDismiss = { onShowAdd(false) },
             onSave = { title, day, catId, newCat ->
                 vm.addTask(title, day, catId, newCat)
-                showAdd = false
+                onShowAdd(false)
             },
         )
     }
@@ -356,7 +437,7 @@ private fun EmptyState(title: String, subtitle: String) {
 }
 
 @Composable
-private fun Banner(stats: BannerStats, today: Long, onOpenPlan: () -> Unit) {
+private fun Banner(stats: BannerStats, today: Long, onOpenPlan: () -> Unit, onOpenSettings: () -> Unit) {
     val date = LocalDate.ofEpochDay(today).format(DateTimeFormatter.ofPattern("EEEE, d MMMM"))
     val hour = remember(today) { LocalTime.now().hour }
     val greeting = when {
@@ -369,10 +450,7 @@ private fun Banner(stats: BannerStats, today: Long, onOpenPlan: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(
-                Brush.linearGradient(listOf(Color(0xFF4553C4), Color(0xFF00897B))),
-                RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp),
-            )
+            .background(HeaderGradient, RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
             .statusBarsPadding()
             .padding(horizontal = 16.dp, vertical = 20.dp),
     ) {
@@ -381,11 +459,9 @@ private fun Banner(stats: BannerStats, today: Long, onOpenPlan: () -> Unit) {
                 Text(greeting, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                 Text(date, color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp)
             }
-            IconButton(
-                onClick = onOpenPlan,
-                modifier = Modifier.background(Color.White.copy(alpha = 0.16f), CircleShape),
-            ) {
-                Icon(Icons.Filled.School, contentDescription = "Study plan", tint = Color.White)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HeaderAction(Icons.Filled.School, "Study plan", onOpenPlan)
+                HeaderAction(Icons.Filled.Settings, "Settings", onOpenSettings)
             }
         }
 
@@ -408,6 +484,67 @@ private fun Banner(stats: BannerStats, today: Long, onOpenPlan: () -> Unit) {
             )
         }
     }
+}
+
+/** Whether the last sync worked and when, with a Sync now button. The same row as on the Budget app's home screen. */
+@Composable
+private fun SyncRow(status: String, lastSync: Long, syncing: Boolean, modifier: Modifier = Modifier, onSync: () -> Unit) {
+    val ok = status.startsWith("Synced")
+    val dot = when {
+        syncing -> MaterialTheme.colorScheme.outline
+        ok -> goodColor()
+        status.isBlank() -> warnColor()
+        else -> badColor()
+    }
+    AppCard(modifier.animateContentSize()) {
+        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
+            Spacer(Modifier.size(12.dp))
+            Text(
+                syncStatusText(status, lastSync, syncing),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onSync, enabled = !syncing) { Text("Sync now") }
+        }
+    }
+}
+
+/** Ask once, on first use, whether to send the morning reminder (Android 13 and later also need the permission). */
+@Composable
+private fun AskForReminderOnce(vm: MainViewModel) {
+    val ctx = LocalContext.current
+    val reminderOn by vm.reminderEnabled.collectAsState()
+    val hour by vm.reminderHour.collectAsState()
+    var ask by remember { mutableStateOf(!ReminderPrefs.asked(ctx) && !reminderOn) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) vm.setReminder(true, hour)
+        ask = false
+    }
+    if (!ask) return
+    AlertDialog(
+        onDismissRequest = { ReminderPrefs.markAsked(ctx); ask = false },
+        title = { Text("Remind you each morning?") },
+        text = {
+            Text(
+                "Every morning at %02d:00 the app can list what's due today, so nothing slips. You can change the time or switch it off in Settings.".format(hour),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                ReminderPrefs.markAsked(ctx)
+                if (Reminders.canNotify(ctx)) {
+                    vm.setReminder(true, hour)
+                    ask = false
+                } else {
+                    permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }) { Text("Allow") }
+        },
+        dismissButton = {
+            TextButton(onClick = { ReminderPrefs.markAsked(ctx); ask = false }) { Text("Not now") }
+        },
+    )
 }
 
 @Composable

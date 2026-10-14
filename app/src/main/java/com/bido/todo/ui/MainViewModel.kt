@@ -18,13 +18,19 @@ import com.bido.todo.data.computePlanProgress
 import com.bido.todo.data.computeStats
 import com.bido.todo.data.groupTasks
 import com.bido.todo.sync.LaptopSync
+import com.bido.todo.sync.PushResult
 import com.bido.todo.sync.SyncPrefs
 import com.bido.todo.sync.SyncSettings
+import com.bido.todo.sync.UpdateCheck
+import com.bido.todo.sync.Updater
 import com.bido.todo.notify.ReminderPrefs
 import com.bido.todo.notify.Reminders
+import com.bido.todo.widget.TodoWidget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.withContext
@@ -191,21 +197,48 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (enabled) syncNow()
     }
 
+    fun setAutoDiscover(on: Boolean) {
+        val app = getApplication<Application>()
+        SyncPrefs.saveAutoDiscover(app, on)
+        _sync.value = SyncPrefs.load(app)
+        LaptopSync.schedule(app)
+        if (_sync.value.enabled) syncNow()
+    }
+
     fun syncNow() {
+        viewModelScope.launch { pushNow() }
+    }
+
+    /**
+     * Sends the snapshot unless a sync is already running. Returns once it is done. If the laptop can't be reached, a
+     * background sync takes over and goes through once the phone is back on Wi-Fi with the laptop, even if the app is
+     * closed by then (as the Budget app does after a save).
+     */
+    private suspend fun pushNow() {
         if (_syncing.value) return
         val app = getApplication<Application>()
-        viewModelScope.launch {
-            _syncing.value = true
-            LaptopSync.push(app)
+        _syncing.value = true
+        try {
+            val result = LaptopSync.push(app)
+            if (result is PushResult.Failed && result.retry) LaptopSync.requestSoon(app)
             _sync.value = SyncPrefs.load(app)
+        } finally {
             _syncing.value = false
         }
     }
 
-    /** Called every time the app comes to the foreground (cold start or back from the background). */
-    fun syncOnOpen() {
-        val s = SyncPrefs.load(getApplication())
-        if (s.enabled && s.configured) syncNow()
+    /**
+     * Called every time the app comes to the foreground (cold start or back from the background): syncs, then asks the
+     * laptop whether it has a newer build, so an "Update available" card can show, as in the Budget app.
+     */
+    fun onOpen() {
+        viewModelScope.launch {
+            val s = SyncPrefs.load(getApplication())
+            if (s.enabled && s.configured) {
+                pushNow()
+                checkForUpdateNow(force = false)
+            }
+        }
     }
 
     @OptIn(FlowPreview::class)
@@ -213,15 +246,48 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         viewModelScope.launch {
             // Push shortly after the list stops changing. The first emission is just the list loading, and
-            // opening the app already syncs (syncOnOpen), so it is skipped.
+            // opening the app already syncs (onOpen), so it is skipped.
             repo.tasks.drop(1).debounce(4_000).collect {
+                TodoWidget.refresh(app)
                 val s = SyncPrefs.load(app)
-                if (s.enabled && s.configured && !_syncing.value) {
-                    _syncing.value = true
-                    LaptopSync.push(app)
-                    _sync.value = SyncPrefs.load(app)
-                    _syncing.value = false
-                }
+                if (s.enabled && s.configured) pushNow()
+            }
+        }
+    }
+
+    // ---- app updates -----------------------------------------------------------------------------------------
+
+    private val _update = MutableStateFlow<UpdateCheck?>(null)
+    val update: StateFlow<UpdateCheck?> = _update
+    private val _checkingUpdate = MutableStateFlow(false)
+    val checkingUpdate: StateFlow<Boolean> = _checkingUpdate
+
+    /** One-off messages for the snackbar, such as an install that failed. */
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val messages = _messages.asSharedFlow()
+
+    /** Asks the laptop whether it has a newer build of this app. */
+    fun checkForUpdate() {
+        viewModelScope.launch { checkForUpdateNow(force = true) }
+    }
+
+    private suspend fun checkForUpdateNow(force: Boolean) {
+        _checkingUpdate.value = true
+        try {
+            _update.value = Updater.check(getApplication(), force)
+        } finally {
+            _checkingUpdate.value = false
+        }
+    }
+
+    /** Downloads the published build and opens Android's installer; the install keeps every task. */
+    fun installUpdate() {
+        viewModelScope.launch {
+            _checkingUpdate.value = true
+            try {
+                Updater.downloadAndInstall(getApplication())?.let { _messages.tryEmit(it) }
+            } finally {
+                _checkingUpdate.value = false
             }
         }
     }

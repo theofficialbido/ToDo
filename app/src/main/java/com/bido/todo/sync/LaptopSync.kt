@@ -2,8 +2,13 @@ package com.bido.todo.sync
 
 import android.content.Context
 import android.os.Build
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -12,6 +17,7 @@ import com.bido.todo.data.PlanLoader
 import com.bido.todo.data.TaskItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.LocalDate
@@ -25,8 +31,14 @@ data class SyncSettings(
     val code: String,
     val lastSyncMillis: Long,
     val lastStatus: String,
+    /** Look for the laptop on the current network instead of relying on one saved address. */
+    val autoDiscover: Boolean,
+    /** The "ip:port" that last answered, tried first next time. */
+    val lastAddress: String,
 ) {
-    val configured: Boolean get() = host.isNotBlank() && code.isNotBlank()
+    val configured: Boolean get() = code.isNotBlank() && (host.isNotBlank() || autoDiscover)
+    /** The address typed in Settings, with its port. */
+    val manualAddress: String get() = if (host.isBlank()) "" else "$host:$port"
 }
 
 object SyncPrefs {
@@ -45,12 +57,22 @@ object SyncPrefs {
             code = it.getString("code", "") ?: "",
             lastSyncMillis = it.getLong("last", 0L),
             lastStatus = it.getString("status", "") ?: "",
+            autoDiscover = it.getBoolean("autoDiscover", true),
+            lastAddress = it.getString("lastAddress", "") ?: "",
         )
     }
 
     fun saveConnection(c: Context, enabled: Boolean, host: String, port: Int, code: String) {
         prefs(c).edit().putBoolean("enabled", enabled).putString("host", host.trim())
             .putInt("port", port).putString("code", code.trim().uppercase()).apply()
+    }
+
+    fun saveAutoDiscover(c: Context, on: Boolean) {
+        prefs(c).edit().putBoolean("autoDiscover", on).apply()
+    }
+
+    fun saveLastAddress(c: Context, address: String) {
+        prefs(c).edit().putString("lastAddress", address).apply()
     }
 
     fun saveResult(c: Context, ok: Boolean, message: String) {
@@ -62,21 +84,113 @@ object SyncPrefs {
 
 sealed interface PushResult {
     data class Ok(val tasks: Int) : PushResult
-    data class Failed(val message: String) : PushResult
+    /** [retry] is true when the laptop simply could not be reached, so trying again later may work. */
+    data class Failed(val message: String, val retry: Boolean = false) : PushResult
 }
+
+/** The laptop answered, but not with a yes (a wrong pairing code, an error). Other addresses are not tried then. */
+class LaptopRefused(message: String) : IOException(message)
 
 object LaptopSync {
     private const val WORK_NAME = "laptop-sync"
+    private const val WORK_NOW = "laptop-sync-now"
 
-    /** Starts or stops the periodic background sync according to the saved settings. */
+    /** When the laptop last failed to answer. Background checks (like the update check) skip trying again for a while. */
+    @Volatile private var unreachableAt = 0L
+    private const val RETRY_AFTER_MS = 20_000L
+
+    /**
+     * Background syncs only run on Wi-Fi (or another unmetered network), as in the Budget app. The laptop is only ever
+     * on Wi-Fi, so a try on mobile data can only fail, and failures there used to pile up while you were away.
+     */
+    private val onWifi = Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build()
+
+    /**
+     * Starts or stops the periodic background sync according to the saved settings. UPDATE also replaces the earlier
+     * 30-minute job that ran on any network.
+     */
     fun schedule(context: Context) {
         val wm = WorkManager.getInstance(context.applicationContext)
         if (!SyncPrefs.load(context).let { it.enabled && it.configured }) {
             wm.cancelUniqueWork(WORK_NAME)
+            wm.cancelUniqueWork(WORK_NOW)
             return
         }
-        val request = PeriodicWorkRequestBuilder<SyncWorker>(30, TimeUnit.MINUTES).build()
+        val request = PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES).setConstraints(onWifi).build()
         wm.enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
+    }
+
+    /**
+     * A sync that waits until the phone is on Wi-Fi, then retries with backoff until the laptop answers. Used when a sync
+     * from the app could not reach the laptop, so the change still gets there once you are home, even with the app closed.
+     */
+    fun requestSoon(context: Context) {
+        if (!SyncPrefs.load(context).let { it.enabled && it.configured }) return
+        val request = OneTimeWorkRequestBuilder<SyncWorker>()
+            .setConstraints(onWifi)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
+            .build()
+        WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(WORK_NOW, ExistingWorkPolicy.REPLACE, request)
+    }
+
+    /** A request to [path] on BaseCamp at [address] ("host:port"), carrying the pairing code. */
+    internal fun open(address: String, code: String, path: String, connectMs: Int = 4_000): HttpURLConnection =
+        (URL("http://$address$path").openConnection() as HttpURLConnection).apply {
+            connectTimeout = connectMs
+            readTimeout = 10_000
+            setRequestProperty("Authorization", "Bearer $code")
+        }
+
+    /** True if BaseCamp at [address] answers and takes the code; false if nothing answers there. */
+    private fun answers(address: String, code: String): Boolean {
+        val conn = try { open(address, code, "/api/ping", connectMs = 2_500) } catch (_: IOException) { return false }
+        try {
+            return when (val status = conn.responseCode) {
+                200 -> true
+                401 -> throw LaptopRefused("The laptop rejected the pairing code.")
+                else -> throw LaptopRefused("The laptop answered with error $status.")
+            }
+        } catch (e: LaptopRefused) {
+            throw e
+        } catch (_: IOException) {
+            return false
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /**
+     * Finds an address that answers, the way the Budget app does: the one that worked last time, then whatever BaseCamp
+     * announces on this network, then a look for its port on the phone's own network, then the address typed in Settings.
+     * Only "no answer" moves on to the next candidate; a real reply (wrong code) is thrown as [LaptopRefused].
+     * Returns "host:port", or null if nothing answers. Unless [force], a laptop that just did not answer is not tried
+     * again for a few seconds, so a background check does not repeat the same slow search.
+     */
+    suspend fun reach(context: Context, force: Boolean = true): String? = withContext(Dispatchers.IO) {
+        val s = SyncPrefs.load(context)
+        if (!s.configured) return@withContext null
+        if (!force && System.currentTimeMillis() - unreachableAt < RETRY_AFTER_MS) return@withContext null
+        val tried = HashSet<String>()
+        fun attempt(address: String?): String? {
+            val a = address?.trim().orEmpty()
+            if (a.isEmpty() || !tried.add(a)) return null
+            return a.takeIf { answers(it, s.code) }
+        }
+        var found: String? = null
+        if (s.autoDiscover) {
+            found = attempt(s.lastAddress) ?: attempt(Discovery.find(context))
+            if (found == null) {
+                // mDNS is silent on many hotspots; look for BaseCamp's port on the phone's own network instead
+                for (candidate in Discovery.sweep(s.port)) {
+                    found = attempt(candidate)
+                    if (found != null) break
+                }
+            }
+        }
+        found = found ?: attempt(s.manualAddress)
+        unreachableAt = if (found == null) System.currentTimeMillis() else 0L
+        if (found != null) SyncPrefs.saveLastAddress(context, found)
+        found
     }
 
     /** Builds the snapshot from the local database. */
@@ -108,36 +222,40 @@ object LaptopSync {
     /** Sends the current state to the laptop. Never throws; the outcome is also saved for the settings card. */
     suspend fun push(context: Context): PushResult = withContext(Dispatchers.IO) {
         val s = SyncPrefs.load(context)
-        if (!s.configured) return@withContext PushResult.Failed("Enter the laptop address and pairing code first.")
+        if (!s.configured) return@withContext PushResult.Failed("Enter the BaseCamp code first.")
         val result = try {
-            val snap = snapshot(context)
-            val body = SyncJson.encode(snap).toByteArray(Charsets.UTF_8)
-            val conn = URL("http://${s.host}:${s.port}/api/todo/sync").openConnection() as HttpURLConnection
-            try {
-                conn.requestMethod = "POST"
-                conn.connectTimeout = 4_000
-                conn.readTimeout = 10_000
-                conn.doOutput = true
-                conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                conn.setRequestProperty("Authorization", "Bearer ${s.code}")
-                conn.setFixedLengthStreamingMode(body.size)
-                conn.outputStream.use { it.write(body) }
-                when (val code = conn.responseCode) {
-                    200 -> {
-                        val reply = SyncReplyJson.decode(conn.inputStream.bufferedReader().use { it.readText() })
-                        SelfUpdater.onOffer(context, reply.update)
-                        PushResult.Ok(snap.tasks.size)
+            val address = reach(context)
+            if (address == null) {
+                PushResult.Failed("Laptop not reachable on this network. Is BaseCamp running, on the same Wi-Fi?", retry = true)
+            } else {
+                val snap = snapshot(context)
+                val body = SyncJson.encode(snap).toByteArray(Charsets.UTF_8)
+                val conn = open(address, s.code, "/api/todo/sync")
+                try {
+                    conn.requestMethod = "POST"
+                    conn.doOutput = true
+                    conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    conn.setFixedLengthStreamingMode(body.size)
+                    conn.outputStream.use { it.write(body) }
+                    when (val code = conn.responseCode) {
+                        200 -> {
+                            val reply = SyncReplyJson.decode(conn.inputStream.bufferedReader().use { it.readText() })
+                            SelfUpdater.onOffer(context, reply.update)
+                            PushResult.Ok(snap.tasks.size)
+                        }
+                        401 -> PushResult.Failed("The laptop rejected the pairing code.")
+                        else -> PushResult.Failed("The laptop answered with error $code.")
                     }
-                    401 -> PushResult.Failed("The laptop rejected the pairing code.")
-                    else -> PushResult.Failed("The laptop answered with error $code.")
+                } finally {
+                    conn.disconnect()
                 }
-            } finally {
-                conn.disconnect()
             }
+        } catch (e: LaptopRefused) {
+            PushResult.Failed(e.message ?: "The laptop refused the sync.")
         } catch (e: java.net.SocketTimeoutException) {
-            PushResult.Failed("The laptop did not answer. Is the app running and on the same Wi-Fi?")
-        } catch (e: java.io.IOException) {
-            PushResult.Failed("Could not reach the laptop (${e.message ?: "network error"}).")
+            PushResult.Failed("The laptop did not answer. Is the app running and on the same Wi-Fi?", retry = true)
+        } catch (e: IOException) {
+            PushResult.Failed("Could not reach the laptop (${e.message ?: "network error"}).", retry = true)
         } catch (e: Exception) {
             PushResult.Failed("Sync failed: ${e.message ?: e.javaClass.simpleName}")
         }
@@ -151,8 +269,9 @@ object LaptopSync {
 
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        // An unreachable laptop is normal (away from home); the next periodic run simply tries again.
-        LaptopSync.push(applicationContext)
-        return Result.success()
+        // An unreachable laptop is normal (away from home, or BaseCamp closed): retry with backoff, as the Budget app does.
+        // A wrong code is not retried; it needs fixing in Settings.
+        val result = LaptopSync.push(applicationContext)
+        return if (result is PushResult.Failed && result.retry) Result.retry() else Result.success()
     }
 }
