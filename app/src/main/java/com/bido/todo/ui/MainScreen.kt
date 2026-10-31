@@ -515,31 +515,36 @@ private fun SyncRow(status: String, lastSync: Long, syncing: Boolean, modifier: 
     }
 }
 
-/** Ask once, on first use, whether to send the morning reminder (Android 13 and later also need the permission). */
+/** Ask once whether to send the daily reminders (Android 13 and later also need the permission). */
 @Composable
 private fun AskForReminderOnce(vm: MainViewModel) {
     val ctx = LocalContext.current
     val reminderOn by vm.reminderEnabled.collectAsState()
     val hour by vm.reminderHour.collectAsState()
+    val eveningHour by vm.eveningHour.collectAsState()
     var ask by remember { mutableStateOf(!ReminderPrefs.asked(ctx) && !reminderOn) }
+    val turnOn = {
+        vm.setReminder(true, hour)
+        vm.setEvening(true, eveningHour)
+    }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) vm.setReminder(true, hour)
+        if (granted) turnOn()
         ask = false
     }
     if (!ask) return
     AlertDialog(
         onDismissRequest = { ReminderPrefs.markAsked(ctx); ask = false },
-        title = { Text("Remind you each morning?") },
+        title = { Text("Daily reminders?") },
         text = {
             Text(
-                "Every morning at %02d:00 the app can list what's due today, so nothing slips. You can change the time or switch it off in Settings.".format(hour),
+                "At %02d:00 the app can list what's due today, and at %02d:00 what's still not done, so nothing slips. You can change the times or switch either off in Settings.".format(hour, eveningHour),
             )
         },
         confirmButton = {
             TextButton(onClick = {
                 ReminderPrefs.markAsked(ctx)
                 if (Reminders.canNotify(ctx)) {
-                    vm.setReminder(true, hour)
+                    turnOn()
                     ask = false
                 } else {
                     permission.launch(Manifest.permission.POST_NOTIFICATIONS)

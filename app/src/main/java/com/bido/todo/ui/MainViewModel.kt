@@ -99,6 +99,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val reminderEnabled: StateFlow<Boolean> = _reminderEnabled
     private val _reminderHour = MutableStateFlow(ReminderPrefs.hour(app))
     val reminderHour: StateFlow<Int> = _reminderHour
+    private val _eveningEnabled = MutableStateFlow(ReminderPrefs.eveningEnabled(app))
+    val eveningEnabled: StateFlow<Boolean> = _eveningEnabled
+    private val _eveningHour = MutableStateFlow(ReminderPrefs.eveningHour(app))
+    val eveningHour: StateFlow<Int> = _eveningHour
 
     // ---- importing a plan from a PDF -------------------------------------------------------------------------
 
@@ -304,7 +308,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         startAutoSync()
         LaptopSync.schedule(app)
         viewModelScope.launch { _plan.value = runCatching { repo.plan() }.getOrNull() }
-        Reminders.apply(app, replace = false) // keeps the schedule alive after app updates
+        Reminders.ensureScheduled(app) // keeps the schedules alive after app updates
     }
 
     fun loadPlan(onDone: (Int) -> Unit) {
@@ -339,6 +343,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun sendTestReminder() {
         val app = getApplication<Application>()
         viewModelScope.launch { Reminders.post(app, always = true) }
+    }
+
+    fun setEvening(enabled: Boolean, hour: Int) {
+        val app = getApplication<Application>()
+        ReminderPrefs.saveEvening(app, enabled, hour)
+        _eveningEnabled.value = enabled
+        _eveningHour.value = hour
+        Reminders.applyEvening(app)
+    }
+
+    fun sendTestEvening() {
+        val app = getApplication<Application>()
+        viewModelScope.launch { Reminders.postEvening(app, always = true) }
     }
 
     // ---- tasks -----------------------------------------------------------------------------------------------

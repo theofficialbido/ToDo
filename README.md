@@ -66,7 +66,7 @@ Open a plan task and you get the **material** for it: what to read or watch, how
 Missed a week of classes or had a heavy stretch at work? Choose 1 to 4 weeks and every unfinished plan task moves later by that amount. Finished tasks stay put, nothing is left in the past, your own tasks are untouched, and you see the new exam date before you confirm. **Undo** is one tap away.
 
 ### Gentle reminders
-On first use the app asks once whether to send a morning reminder. You can switch it on or off and pick the hour in **Settings** (the gear in the banner), where there is also a test button. You get a morning notification listing what's due, and on Thursdays a nudge to review the week. Everything runs on the device.
+On first use the app asks once whether to send daily reminders. You get a morning notification listing what's due today and anything overdue, with a nudge on Thursdays to review the week, and an evening summary (21:00 by default) listing what still isn't done. The evening one stays quiet if nothing is left. You can switch each on or off, pick its hour and send a test in **Settings** (the gear in the banner). Everything runs on the device.
 
 ### On your home screen
 - A **widget** with today's tasks (how many are done, how many are left, anything overdue) and a **+ New task** button.
@@ -127,7 +127,7 @@ It checks its own work: the number of day rows, that each week's hours add up to
 
 - Kotlin and Jetpack Compose (Material 3), single-activity MVVM.
 - Room (SQLite) for storage, with a versioned migration so updates keep your data.
-- WorkManager for the daily reminder.
+- WorkManager for the morning reminder and the evening summary.
 - Unit tests cover the banner counters, grouping, the shift rule, plan progress, and a check that the bundled plan matches the PDF (363 activities, 567 hours, 10 milestones, 33 references).
 
 ### Build

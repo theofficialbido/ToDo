@@ -186,6 +186,7 @@ class SelfUpdateReceiver : BroadcastReceiver() {
                 // the new build swaps in the Wi-Fi-only periodic job, then syncs so the laptop sees the new version
                 LaptopSync.schedule(context)
                 LaptopSync.requestSoon(context)
+                com.bido.todo.notify.Reminders.ensureScheduled(context)
             }
         }
     }

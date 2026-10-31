@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -58,9 +60,14 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
 
     val reminderOn by vm.reminderEnabled.collectAsState()
     val reminderHour by vm.reminderHour.collectAsState()
+    val eveningOn by vm.eveningEnabled.collectAsState()
+    val eveningHour by vm.eveningHour.collectAsState()
+    val blocked = { scope.launch { snackbar.showSnackbar("Notifications are blocked for this app in Android settings.") }; Unit }
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) vm.setReminder(true, reminderHour)
-        else scope.launch { snackbar.showSnackbar("Notifications are blocked for this app in Android settings.") }
+        if (granted) vm.setReminder(true, reminderHour) else blocked()
+    }
+    val eveningPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) vm.setEvening(true, eveningHour) else blocked()
     }
 
     Scaffold(
@@ -94,6 +101,15 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                     },
                     onHour = { vm.setReminder(reminderOn, it) },
                     onTest = { vm.sendTestReminder() },
+                    eveningEnabled = eveningOn,
+                    eveningHour = eveningHour,
+                    onEveningToggle = { on ->
+                        if (!on) vm.setEvening(false, eveningHour)
+                        else if (Build.VERSION.SDK_INT >= 33) eveningPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        else vm.setEvening(true, eveningHour)
+                    },
+                    onEveningHour = { vm.setEvening(eveningOn, it) },
+                    onEveningTest = { vm.sendTestEvening() },
                 )
             }
         }
@@ -224,9 +240,19 @@ private fun UpdatesCard(vm: MainViewModel, installed: Pair<Long, String>) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ReminderCard(enabled: Boolean, hour: Int, onToggle: (Boolean) -> Unit, onHour: (Int) -> Unit, onTest: () -> Unit) {
+private fun ReminderCard(
+    enabled: Boolean,
+    hour: Int,
+    onToggle: (Boolean) -> Unit,
+    onHour: (Int) -> Unit,
+    onTest: () -> Unit,
+    eveningEnabled: Boolean,
+    eveningHour: Int,
+    onEveningToggle: (Boolean) -> Unit,
+    onEveningHour: (Int) -> Unit,
+    onEveningTest: () -> Unit,
+) {
     AppCard {
         Column(Modifier.padding(16.dp)) {
             Text(
@@ -241,15 +267,27 @@ private fun ReminderCard(enabled: Boolean, hour: Int, onToggle: (Boolean) -> Uni
                 enabled,
                 onChange = onToggle,
             )
-            if (enabled) {
-                Text("Time", fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(6, 7, 8, 9, 12, 18, 20).forEach { h ->
-                        FilterChip(selected = hour == h, onClick = { onHour(h) }, label = { Text("%02d:00".format(h)) })
-                    }
-                }
-                TextButton(onClick = onTest) { Text("Send a test notification") }
-            }
+            if (enabled) ReminderTime(listOf(6, 7, 8, 9, 12, 18, 20), hour, onHour, onTest)
+            Spacer(Modifier.height(12.dp))
+            SwitchRow(
+                "Evening summary",
+                "At the end of the day, a notification listing what still isn't done. Stays quiet if nothing is left.",
+                eveningEnabled,
+                onChange = onEveningToggle,
+            )
+            if (eveningEnabled) ReminderTime(listOf(18, 19, 20, 21, 22, 23), eveningHour, onEveningHour, onEveningTest)
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReminderTime(hours: List<Int>, hour: Int, onHour: (Int) -> Unit, onTest: () -> Unit) {
+    Text("Time", fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        hours.forEach { h ->
+            FilterChip(selected = hour == h, onClick = { onHour(h) }, label = { Text("%02d:00".format(h)) })
+        }
+    }
+    TextButton(onClick = onTest) { Text("Send a test notification") }
 }
