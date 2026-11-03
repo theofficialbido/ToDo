@@ -26,9 +26,10 @@ class Repository(context: Context) {
         return db.categories().insert(Category(name = clean))
     }
 
-    suspend fun addTask(title: String, dueDay: Long, existingCategoryId: Long?, newCategory: String) {
+    /** Returns the new task's id (the screen ignores it; the assistant API reports it back). */
+    suspend fun addTask(title: String, dueDay: Long, existingCategoryId: Long?, newCategory: String): Long {
         val catId = if (newCategory.isNotBlank()) categoryId(newCategory) else existingCategoryId
-        db.tasks().insert(Task(title = title.trim(), dueDay = dueDay, categoryId = catId))
+        return db.tasks().insert(Task(title = title.trim(), dueDay = dueDay, categoryId = catId))
     }
 
     suspend fun updateTask(id: Long, title: String, dueDay: Long, existingCategoryId: Long?, newCategory: String) {
