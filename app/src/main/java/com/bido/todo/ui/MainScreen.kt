@@ -812,9 +812,10 @@ private fun TaskRow(
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = {
             when (it) {
+                // Swipe left completes, swipe right deletes: the same directions as the Budget app (the user's choice).
                 // Complete / reopen: the row leaves this section anyway, so it snaps back instead of staying "dismissed".
-                SwipeToDismissBoxValue.StartToEnd -> { latestEnv.onSwipeDone(latest); false }
-                SwipeToDismissBoxValue.EndToStart -> { latestEnv.onSwipeDelete(latest); true }
+                SwipeToDismissBoxValue.EndToStart -> { latestEnv.onSwipeDone(latest); false }
+                SwipeToDismissBoxValue.StartToEnd -> { latestEnv.onSwipeDelete(latest); true }
                 else -> false
             }
         },
@@ -841,11 +842,11 @@ private fun TaskRow(
             // Colour is never the only cue: each side also has an icon and a word.
             val dir = dismissState.dismissDirection
             when (dir) {
-                SwipeToDismissBoxValue.StartToEnd -> SwipeBackground(
+                SwipeToDismissBoxValue.EndToStart -> SwipeBackground(
                     SwipeDoneGreen, if (task.done) Icons.Filled.Replay else Icons.Filled.CheckCircle,
-                    if (task.done) "Reopen" else "Complete", Alignment.CenterStart,
+                    if (task.done) "Reopen" else "Complete", Alignment.CenterEnd,
                 )
-                SwipeToDismissBoxValue.EndToStart -> SwipeBackground(Overdue, Icons.Filled.Delete, "Delete", Alignment.CenterEnd)
+                SwipeToDismissBoxValue.StartToEnd -> SwipeBackground(Overdue, Icons.Filled.Delete, "Delete", Alignment.CenterStart)
                 else -> Box(Modifier.fillMaxSize())
             }
         },
