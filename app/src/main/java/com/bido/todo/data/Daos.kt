@@ -43,6 +43,12 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE id = :id")
     suspend fun get(id: Long): Task?
 
+    @Query("SELECT * FROM tasks WHERE dueDay = :day")
+    suspend fun onDay(day: Long): List<Task>
+
+    @Query("SELECT id FROM tasks")
+    suspend fun allIds(): List<Long>
+
     @Query("SELECT * FROM tasks WHERE planItemId IS NOT NULL ORDER BY dueDay, id")
     fun observePlan(): Flow<List<Task>>
 

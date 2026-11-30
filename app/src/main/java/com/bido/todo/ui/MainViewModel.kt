@@ -6,6 +6,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.bido.todo.data.BannerStats
 import com.bido.todo.data.Category
+import com.bido.todo.data.CategoryOrder
+import com.bido.todo.data.deletedMessage
+import com.bido.todo.data.doneMessage
+import com.bido.todo.data.movedCategoryMessage
+import com.bido.todo.data.movedDateMessage
 import com.bido.todo.data.PlanImportException
 import com.bido.todo.data.PlanPdfParser
 import com.bido.todo.data.PlanProgress
@@ -68,14 +73,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, LocalDate.now().toEpochDay())
 
-    val groups: StateFlow<TaskGroups> = combine(repo.tasks, today) { items, t -> groupTasks(items, t) }
+    val groups: StateFlow<TaskGroups> = combine(repo.orderedTasks, today) { items, t -> groupTasks(items, t) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TaskGroups.Empty)
 
     val stats: StateFlow<BannerStats> = combine(repo.tasks, today, repo.allTimeDone) { items, t, all ->
         computeStats(items.map { it.task }, t, all)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BannerStats(0, 0, 0))
 
-    val categories: StateFlow<List<Category>> = repo.categories
+    val categories: StateFlow<List<Category>> = repo.orderedCategories
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     // ---- study plan ------------------------------------------------------------------------------------------
@@ -379,4 +384,67 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun restore(task: Task) {
         viewModelScope.launch { repo.restore(task) }
     }
+
+    // ---- selection, bulk actions, ordering -------------------------------------------------------------------
+
+    /** What a bulk action did: the message for the snackbar and the rows Undo puts back (empty = nothing to undo). */
+    data class BulkOutcome(val message: String, val undo: List<Task>)
+
+    // Held here, not in the screen, so a selection survives rotation.
+    private val _selection = MutableStateFlow<Set<Long>>(emptySet())
+    val selection: StateFlow<Set<Long>> = _selection
+
+    fun toggleSelected(id: Long) {
+        _selection.value = _selection.value.let { if (id in it) it - id else it + id }
+    }
+
+    fun selectAll(ids: Collection<Long>) { _selection.value = ids.toSet() }
+
+    fun clearSelection() { _selection.value = emptySet() }
+
+    /** Finishes (or reopens) tasks in one go, one Undo for all. [onDone] gets what to show. */
+    fun setDoneMany(ids: Collection<Long>, done: Boolean, onDone: (BulkOutcome) -> Unit) {
+        viewModelScope.launch {
+            val prior = repo.setDoneMany(ids, done, today.value)
+            onDone(BulkOutcome(doneMessage(prior.size, ids.size - prior.size, done), prior))
+        }
+    }
+
+    fun deleteMany(ids: Collection<Long>, onDone: (BulkOutcome) -> Unit) {
+        viewModelScope.launch {
+            val rows = repo.deleteMany(ids)
+            onDone(BulkOutcome(deletedMessage(rows.size), rows))
+        }
+    }
+
+    fun moveToDay(ids: Collection<Long>, day: Long, label: String, onDone: (BulkOutcome) -> Unit) {
+        viewModelScope.launch {
+            val prior = repo.moveToDay(ids, day)
+            onDone(BulkOutcome(movedDateMessage(ids.size, label), prior))
+        }
+    }
+
+    fun moveToCategory(ids: Collection<Long>, category: Category?, onDone: (BulkOutcome) -> Unit) {
+        viewModelScope.launch {
+            val prior = repo.moveToCategory(ids, category?.id)
+            onDone(BulkOutcome(movedCategoryMessage(ids.size, category?.name), prior))
+        }
+    }
+
+    /** Undo for any of the actions above (and for a single swipe). */
+    fun undo(rows: List<Task>) {
+        viewModelScope.launch { repo.restoreAll(rows) }
+    }
+
+    /** Saves a new order for tasks due the same day, given as the ids in the order wanted. */
+    fun reorderTasks(ids: List<Long>) {
+        viewModelScope.launch { repo.reorderTasks(ids) }
+    }
+
+    /** Moves a category chip [delta] places (-1 earlier, +1 later) and saves the order. */
+    fun moveCategory(id: Long, delta: Int) {
+        repo.setCategoryOrder(CategoryOrder.moved(categories.value, id, delta))
+    }
+
+    fun setCategoryOrder(ids: List<Long>) = repo.setCategoryOrder(ids)
 }
