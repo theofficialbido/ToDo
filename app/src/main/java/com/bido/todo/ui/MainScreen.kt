@@ -51,6 +51,25 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material3.AssistChip
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.material3.TextButton
+import com.bido.todo.data.TaskOrder
+import com.bido.todo.data.allDone
+import com.bido.todo.data.bulkSummary
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -148,12 +167,17 @@ private fun TaskListScreen(
     val update by vm.update.collectAsState()
     val sync by vm.sync.collectAsState()
     val syncing by vm.syncing.collectAsState()
+    val selection by vm.selection.collectAsState()
 
     var viewing by rememberSaveable { mutableStateOf<Long?>(null) }
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
     var showCompleted by rememberSaveable { mutableStateOf(false) }
     var showLater by rememberSaveable { mutableStateOf(false) }
+    var reorderMode by rememberSaveable { mutableStateOf(false) }
+    var reorderingCategories by rememberSaveable { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var pickingDate by rememberSaveable { mutableStateOf(false) }
 
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -173,20 +197,77 @@ private fun TaskListScreen(
     val nothingShown = overdue.isEmpty() && todayTasks.isEmpty() && upcoming.isEmpty() &&
         later.isEmpty() && completed.isEmpty()
 
-    val onDelete: (Task) -> Unit = { task ->
-        vm.delete(task)
+    val allItems = groups.overdue + groups.today + groups.upcoming + groups.later + groups.completed
+    // Selected ids that no longer exist (deleted, or the list changed) are dropped so the bar never counts ghosts.
+    val selectedTasks = allItems.map { it.task }.filter { it.id in selection }
+    val selectedIds = selectedTasks.map { it.id }
+    val selecting = selectedTasks.isNotEmpty()
+    LaunchedEffect(selectedIds.size, selection.size) { if (selection.size != selectedIds.size) vm.selectAll(selectedIds) }
+    val haptics = LocalHapticFeedback.current
+    val listState = rememberLazyListState()
+    val drag = remember { TaskDrag(listState, scope, haptics) { ids -> vm.reorderTasks(ids) } }
+
+    /** Shows the result of an action with one Undo that puts every row back as it was, in a single transaction. */
+    val showOutcome: (MainViewModel.BulkOutcome) -> Unit = { outcome ->
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
-            val result = snackbar.showSnackbar("Task deleted", actionLabel = "Undo", duration = SnackbarDuration.Short)
-            if (result == SnackbarResult.ActionPerformed) vm.restore(task)
+            if (outcome.undo.isEmpty()) {
+                snackbar.showSnackbar(outcome.message, duration = SnackbarDuration.Short)
+            } else {
+                val result = snackbar.showSnackbar(outcome.message, actionLabel = "Undo", duration = SnackbarDuration.Short)
+                if (result == SnackbarResult.ActionPerformed) vm.undo(outcome.undo)
+            }
         }
     }
+    val onDelete: (Task) -> Unit = { task -> vm.deleteMany(listOf(task.id), showOutcome) }
+    val onSwipeDone: (Task) -> Unit = { task ->
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        vm.setDoneMany(listOf(task.id), !task.done, showOutcome)
+    }
+    val env = RowEnv(
+        selecting = selecting, selected = selection, reorderMode = reorderMode, drag = drag,
+        onToggle = vm::setDone,
+        onEdit = { viewing = it.id },
+        onSwipeDone = onSwipeDone, onSwipeDelete = onDelete,
+        onSelect = { vm.toggleSelected(it) },
+        onMove = { section, id, delta ->
+            TaskOrder.movedInDay(section, id, delta)?.let {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                vm.reorderTasks(it)
+            }
+        },
+    )
+    BackHandler(enabled = selecting) { vm.clearSelection() }
+    BackHandler(enabled = reorderMode && !selecting) { reorderMode = false }
+    val anyReorderable = listOf(overdue, todayTasks, upcoming, later).any { sec ->
+        sec.groupBy { it.task.dueDay }.any { it.value.size > 1 }
+    }
+    LaunchedEffect(anyReorderable) { if (!anyReorderable) reorderMode = false }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = {
+            if (selecting) {
+                SelectionBar(
+                    count = selectedTasks.size,
+                    allDone = allDone(selectedTasks),
+                    categories = categories,
+                    onClose = { vm.clearSelection() },
+                    onSelectAll = { vm.selectAll(visibleIds(overdue, todayTasks, upcoming, later, completed, showLater, showCompleted)) },
+                    onToggleDone = { vm.setDoneMany(selectedIds, !allDone(selectedTasks), showOutcome); vm.clearSelection() },
+                    onMoveDay = { offset ->
+                        val label = when (offset) { 0 -> "today"; 1 -> "tomorrow"; else -> "next week" }
+                        vm.moveToDay(selectedIds, today + offset, label, showOutcome); vm.clearSelection()
+                    },
+                    onPickDate = { pickingDate = true },
+                    onMoveCategory = { c -> vm.moveToCategory(selectedIds, c, showOutcome); vm.clearSelection() },
+                    onDelete = { confirmDelete = true },
+                )
+            }
+        },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            if (!selecting) ExtendedFloatingActionButton(
                 onClick = { onShowAdd(true) },
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
                 text = { Text("New task") },
@@ -210,6 +291,7 @@ private fun TaskListScreen(
             },
         ) {
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -278,6 +360,27 @@ private fun TaskListScreen(
                                 label = { Text(c.name) },
                             )
                         }
+                        if (categories.size > 1) {
+                            item {
+                                AssistChip(
+                                    onClick = { reorderingCategories = true },
+                                    label = { Text("Reorder") },
+                                    leadingIcon = { Icon(Icons.Filled.SwapVert, contentDescription = null) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (anyReorderable && !selecting) {
+                item(key = "reorder-toggle") {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = { reorderMode = !reorderMode }) {
+                            Icon(if (reorderMode) Icons.Filled.Check else Icons.Filled.SwapVert, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.size(6.dp))
+                            Text(if (reorderMode) "Done reordering" else "Reorder tasks")
+                        }
                     }
                 }
             }
@@ -294,16 +397,16 @@ private fun TaskListScreen(
                 }
             }
 
-            taskSection("Overdue", overdue, today, Overdue, onToggle = vm::setDone, onDelete = onDelete, onEdit = { viewing = it.id })
-            taskSection("Today", todayTasks, today, null, onToggle = vm::setDone, onDelete = onDelete, onEdit = { viewing = it.id })
-            taskSection("Upcoming", upcoming, today, null, onToggle = vm::setDone, onDelete = onDelete, onEdit = { viewing = it.id })
+            taskSection("Overdue", overdue, today, Overdue, env)
+            taskSection("Today", todayTasks, today, null, env)
+            taskSection("Upcoming", upcoming, today, null, env)
 
             if (later.isNotEmpty()) {
                 item(key = "h-Later") {
                     CollapsibleHeader("Later (${later.size})", showLater) { showLater = !showLater }
                 }
                 if (showLater) {
-                    taskRows(later, today, false, onToggle = vm::setDone, onDelete = onDelete, onEdit = { viewing = it.id })
+                    taskRows("Later", later, today, false, env)
                 }
             }
 
@@ -312,7 +415,7 @@ private fun TaskListScreen(
                     CollapsibleHeader("Completed (${completed.size})", showCompleted) { showCompleted = !showCompleted }
                 }
                 if (showCompleted) {
-                    taskRows(completed, today, false, onToggle = vm::setDone, onDelete = onDelete, onEdit = { viewing = it.id })
+                    taskRows("Completed", completed, today, false, env)
                 }
             }
         }
@@ -320,6 +423,28 @@ private fun TaskListScreen(
     }
 
     AskForReminderOnce(vm)
+
+    if (confirmDelete && selecting) {
+        BulkDeleteDialog(
+            summary = bulkSummary(selectedTasks),
+            onConfirm = { confirmDelete = false; vm.deleteMany(selectedIds, showOutcome); vm.clearSelection() },
+            onDismiss = { confirmDelete = false },
+        )
+    }
+    if (pickingDate && selecting) {
+        MoveDateDialog(
+            initialDay = selectedTasks.first().dueDay,
+            onPick = { day ->
+                pickingDate = false
+                vm.moveToDay(selectedIds, day, dueLabel(day, today).lowercase(), showOutcome)
+                vm.clearSelection()
+            },
+            onDismiss = { pickingDate = false },
+        )
+    }
+    if (reorderingCategories) {
+        CategoryOrderSheet(categories, onOrder = { vm.setCategoryOrder(it) }, onDismiss = { reorderingCategories = false })
+    }
 
     if (showAdd) {
         TaskSheet(
@@ -333,7 +458,6 @@ private fun TaskListScreen(
             },
         )
     }
-    val allItems = groups.overdue + groups.today + groups.upcoming + groups.later + groups.completed
     viewing?.let { id ->
         // Looked up live so ticking it off or editing it shows straight away; gone (deleted) closes the view.
         val item = allItems.firstOrNull { it.task.id == id }
@@ -379,9 +503,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.taskSection(
     items: List<TaskItem>,
     today: Long,
     accent: Color?,
-    onToggle: (Long, Boolean) -> Unit,
-    onDelete: (Task) -> Unit,
-    onEdit: (Task) -> Unit,
+    env: RowEnv,
 ) {
     if (items.isEmpty()) return
     item(key = "h-$title") {
@@ -393,27 +515,43 @@ private fun androidx.compose.foundation.lazy.LazyListScope.taskSection(
             color = accent ?: MaterialTheme.colorScheme.onBackground,
         )
     }
-    taskRows(items, today, accent != null, onToggle, onDelete, onEdit)
+    taskRows(title, items, today, accent != null, env)
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+/** Ids of every task row currently on screen, for Select all (collapsed sections are not on screen). */
+private fun visibleIds(
+    overdue: List<TaskItem>, today: List<TaskItem>, upcoming: List<TaskItem>, later: List<TaskItem>, completed: List<TaskItem>,
+    showLater: Boolean, showCompleted: Boolean,
+): List<Long> = (overdue + today + upcoming + (if (showLater) later else emptyList()) + (if (showCompleted) completed else emptyList()))
+    .map { it.task.id }
+
 private fun androidx.compose.foundation.lazy.LazyListScope.taskRows(
+    section: String,
     items: List<TaskItem>,
     today: Long,
     overdue: Boolean,
-    onToggle: (Long, Boolean) -> Unit,
-    onDelete: (Task) -> Unit,
-    onEdit: (Task) -> Unit,
+    env: RowEnv,
 ) {
-    items(items, key = { it.task.id }) { item ->
+    val shown = env.drag.arranged(section, items)
+    items(shown, key = { it.task.id }) { item ->
+        val id = item.task.id
+        val open = !item.task.done
+        val dragged = env.drag.dragging == id
         TaskRow(
             item = item,
             today = today,
             overdue = overdue,
-            onToggle = { onToggle(item.task.id, it) },
-            onDelete = { onDelete(item.task) },
-            onEdit = { onEdit(item.task) },
-            modifier = Modifier.animateItem(),
+            env = env,
+            section = section,
+            sectionItems = shown,
+            canUp = open && TaskOrder.canMove(shown, id, -1),
+            canDown = open && TaskOrder.canMove(shown, id, 1),
+            reorderable = open && TaskOrder.isReorderable(shown, id),
+            modifier = if (dragged) {
+                Modifier.zIndex(1f).graphicsLayer { translationY = env.drag.delta; scaleX = 1.02f; scaleY = 1.02f; shadowElevation = 16f }
+            } else {
+                Modifier.animateItem()
+            },
         )
     }
 }
@@ -648,56 +786,121 @@ internal fun dueLabel(dueDay: Long, today: Long): String {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+private val SwipeDoneGreen = Color(0xFF2E9E6B)
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 private fun TaskRow(
     item: TaskItem,
     today: Long,
     overdue: Boolean,
-    onToggle: (Boolean) -> Unit,
-    onDelete: () -> Unit,
-    onEdit: () -> Unit,
+    env: RowEnv,
+    section: String,
+    sectionItems: List<TaskItem>,
+    canUp: Boolean,
+    canDown: Boolean,
+    reorderable: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val haptics = LocalHapticFeedback.current
+    val task = item.task
+    val latest by rememberUpdatedState(task)
+    val latestEnv by rememberUpdatedState(env)
+    val selected = task.id in env.selected
+    val swipeOn = !env.selecting && !env.reorderMode && env.drag.dragging == null
+
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = {
-            if (it == SwipeToDismissBoxValue.EndToStart) {
-                onDelete()
-                true
-            } else false
+            when (it) {
+                // Complete / reopen: the row leaves this section anyway, so it snaps back instead of staying "dismissed".
+                SwipeToDismissBoxValue.StartToEnd -> { latestEnv.onSwipeDone(latest); false }
+                SwipeToDismissBoxValue.EndToStart -> { latestEnv.onSwipeDelete(latest); true }
+                else -> false
+            }
         },
     )
+    val select = {
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        env.onSelect(task.id)
+    }
+    val moveUp = { env.onMove(sectionItems, task.id, -1) }
+    val moveDown = { env.onMove(sectionItems, task.id, 1) }
+    val actions = buildList {
+        add(CustomAccessibilityAction(if (task.done) "Mark as not done" else "Mark as done") { env.onSwipeDone(task); true })
+        add(CustomAccessibilityAction("Delete") { env.onSwipeDelete(task); true })
+        add(CustomAccessibilityAction(if (selected) "Deselect" else "Select") { env.onSelect(task.id); true })
+        if (!env.selecting) addAll(moveActions(canUp, canDown, moveUp, moveDown))
+    }
+
     SwipeToDismissBox(
         state = dismissState,
-        enableDismissFromStartToEnd = false,
+        enableDismissFromStartToEnd = swipeOn,
+        enableDismissFromEndToStart = swipeOn,
         modifier = modifier.padding(horizontal = 16.dp),
         backgroundContent = {
-            Box(
-                Modifier.fillMaxSize().background(Overdue, RoundedCornerShape(18.dp)).padding(end = 20.dp),
-                contentAlignment = Alignment.CenterEnd,
-            ) { Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = Color.White) }
+            // Colour is never the only cue: each side also has an icon and a word.
+            val dir = dismissState.dismissDirection
+            when (dir) {
+                SwipeToDismissBoxValue.StartToEnd -> SwipeBackground(
+                    SwipeDoneGreen, if (task.done) Icons.Filled.Replay else Icons.Filled.CheckCircle,
+                    if (task.done) "Reopen" else "Complete", Alignment.CenterStart,
+                )
+                SwipeToDismissBoxValue.EndToStart -> SwipeBackground(Overdue, Icons.Filled.Delete, "Delete", Alignment.CenterEnd)
+                else -> Box(Modifier.fillMaxSize())
+            }
         },
     ) {
-        val task = item.task
         Card(
             shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            colors = CardDefaults.cardColors(
+                containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+            ),
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onEdit),
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { customActions = actions }
+                .combinedClickable(
+                    onClick = {
+                        if (env.drag.justDropped()) return@combinedClickable
+                        if (env.selecting) env.onSelect(task.id) else env.onEdit(task)
+                    },
+                    onLongClickLabel = "Select",
+                    // In Reorder mode a long press lifts the row instead (handled below).
+                    onLongClick = if (env.reorderMode) null else select,
+                )
+                .then(
+                    if (env.reorderMode && reorderable) {
+                        Modifier.pointerInput(task.id, sectionItems) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { env.drag.start(section, sectionItems, task.id) },
+                                onDrag = { change, amount -> change.consume(); env.drag.drag(amount.y) },
+                                onDragEnd = { env.drag.end() },
+                                onDragCancel = { env.drag.end() },
+                            )
+                        }
+                    } else Modifier,
+                ),
         ) {
             Row(
                 Modifier.padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Checkbox(
-                    checked = task.done,
-                    onCheckedChange = {
-                        if (it) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onToggle(it)
-                    },
-                    colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.secondary),
-                )
+                if (env.selecting) {
+                    Checkbox(
+                        checked = selected,
+                        onCheckedChange = { env.onSelect(task.id) },
+                        modifier = Modifier.semantics { contentDescription = "Select ${task.title}" },
+                    )
+                } else {
+                    Checkbox(
+                        checked = task.done,
+                        onCheckedChange = {
+                            if (it) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            env.onToggle(task.id, it)
+                        },
+                        colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.secondary),
+                    )
+                }
                 Column(Modifier.weight(1f)) {
                     Text(
                         task.title,
@@ -719,7 +922,27 @@ private fun TaskRow(
                 item.categoryName?.let {
                     CategoryTag(it, task.categoryId ?: 0L, Modifier.widthIn(max = 132.dp).padding(start = 6.dp))
                 }
+                if (!env.selecting && reorderable) {
+                    if (env.reorderMode) {
+                        UpDownButtons(task.title, canUp, canDown, moveUp, moveDown)
+                    } else {
+                        DragHandle("Reorder ${task.title}: drag, or use the actions menu", env.drag, section, sectionItems, task.id)
+                    }
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun SwipeBackground(color: Color, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, align: Alignment) {
+    Box(
+        Modifier.fillMaxSize().background(color, RoundedCornerShape(18.dp)).padding(horizontal = 20.dp),
+        contentAlignment = align,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(icon, contentDescription = null, tint = Color.White)
+            Text(label, color = Color.White, fontWeight = FontWeight.SemiBold)
         }
     }
 }

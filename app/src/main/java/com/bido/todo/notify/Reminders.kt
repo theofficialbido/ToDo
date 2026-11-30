@@ -19,6 +19,8 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.bido.todo.MainActivity
 import com.bido.todo.data.AppDatabase
+import com.bido.todo.data.Repository
+import com.bido.todo.data.TaskOrder
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalDate
@@ -127,7 +129,7 @@ object Reminders {
     suspend fun post(context: Context, always: Boolean) {
         if (!canNotify(context)) return
         val today = LocalDate.now()
-        val open = AppDatabase.get(context).tasks().openDueUpTo(today.toEpochDay())
+        val open = TaskOrder.sortTasks(AppDatabase.get(context).tasks().openDueUpTo(today.toEpochDay()), Repository.loadTaskOrder(context))
         if (open.isEmpty() && !always && today.dayOfWeek != DayOfWeek.THURSDAY) return
         show(context, CHANNEL_ID, "Daily plan", NOTIFICATION_ID, morningDigest(open, today))
     }
@@ -136,7 +138,7 @@ object Reminders {
     suspend fun postEvening(context: Context, always: Boolean) {
         if (!canNotify(context)) return
         val today = LocalDate.now().toEpochDay()
-        val open = AppDatabase.get(context).tasks().openDueUpTo(today)
+        val open = TaskOrder.sortTasks(AppDatabase.get(context).tasks().openDueUpTo(today), Repository.loadTaskOrder(context))
         if (open.isEmpty() && !always) return
         show(context, EVENING_CHANNEL_ID, "Evening summary", EVENING_NOTIFICATION_ID, eveningDigest(open, today))
     }

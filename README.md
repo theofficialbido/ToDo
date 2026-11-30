@@ -45,7 +45,10 @@ Changes show at once and are kept. Done green, overdue red, the amber warning an
 ### Fast to use
 - **New task** opens a sheet with the keyboard ready. Quick date chips (Today, Tomorrow, Next week) or a full date picker.
 - Tick a task to finish it, with a small vibration as feedback.
-- Tap a task to edit it. Swipe it away to delete, with **Undo** if you slipped.
+- Tap a task to edit it.
+- **Swipe a task right to complete it** (or reopen it, if it's finished) and **left to delete it**. Each side shows an icon and a word as well as a colour, and a snackbar offers **Undo**.
+- **Press and hold a task to select it**, then tap more. A bar at the bottom completes, moves (to a due date or a category) or deletes all of them at once. Deleting asks first and says what is in the selection; every bulk action can be undone in one tap.
+- **Drag the handle on a task to reorder it** among the tasks due the same day (a deadline never changes by dragging). **Reorder tasks** switches to up and down arrows, and screen readers get "Move up" / "Move down" actions. New tasks go to the end of their day. The order is saved on the phone and used in the reminders too. The **Reorder** chip next to the category filters does the same for categories.
 - Filter by category with the chips under the banner.
 
 ### Categories that grow with you
