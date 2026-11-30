@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget background for the Rose theme: the same gradient as the banner in the app (see data/Themes.kt). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="315" android:startColor="#8A2A5C" android:endColor="#55204E" />
+    <corners android:radius="22dp" />
+</shape>

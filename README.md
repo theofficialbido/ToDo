@@ -31,7 +31,16 @@ There is no sign-up, no cloud and no tracking. Your tasks are stored on your pho
 - A large banner with today's counters, a time-of-day greeting, and a progress bar.
 - Tasks grouped as **Overdue**, **Today**, **Upcoming**, **Later**, and a collapsible **Completed** list.
 - Deadlines in plain words: "Today", "Tomorrow", "Friday", "3 days overdue".
-- Light and dark themes that follow your phone.
+- Light and dark modes that follow your phone, or stay Light or Dark if you prefer, and eight colour themes (see below).
+
+### Your colours (new in 1.4)
+**Settings, Appearance** has:
+- **Mode:** System, Light or Dark. Light or Dark wins over the phone's own setting everywhere in the app, including the navigation bar's icons.
+- **Colour themes:** eight, shown as small preview cards (the banner's gradient, an accent dot and the name; the chosen one has a check mark): **Classic** (ToDo's indigo into teal, exactly as before and still the default), Ocean, Lagoon, Plum, Sunset, Rose, Graphite and Midnight (black surfaces in dark mode, for OLED screens). Each one colours the banner on every screen, buttons, ticked boxes and selected chips.
+- **Custom:** choose an accent from 16 colours or any hue on a slider, and let the banner follow it or pick its two colours yourself. The rest of the theme is worked out from the accent, and colours are adjusted where needed so text stays readable.
+- **Use my wallpaper colours** (Android 12 and later): the app takes its colours from the wallpaper, and the banner follows.
+
+Changes show at once and are kept. Done green, overdue red, the amber warning and each category's colour stay the same in every theme, so they always mean the same thing, and accents are kept clearly apart from them. Every theme except Classic (kept exactly as it was) keeps body text and text on the banner at least 4.5:1. The **widget** uses the chosen theme's banner colours (a Custom theme uses the closest of the eight; wallpaper colours are not followed there).
 
 ### Fast to use
 - **New task** opens a sheet with the keyboard ready. Quick date chips (Today, Tomorrow, Next week) or a full date picker.
@@ -73,10 +82,13 @@ On first use the app asks once whether to send daily reminders. You get a mornin
 - Long-press the app icon for a **New task** shortcut.
 
 ### Settings and updates
-Settings has three sections, laid out the same way as in the Budget app:
-- **Laptop:** sync with BaseCamp, find the laptop automatically on whatever Wi-Fi you're on (or use a backup address), and enter the BaseCamp code (the same one the Budget app uses).
-- **App updates:** the installed version, **Check for update**, and **Download and install**. Each time the app opens it also asks the laptop whether there is a newer build, and an **Update available** card appears on the main screen when there is. Updates install over the app and keep all your tasks.
-- **Reminders:** see above.
+Since 1.4 Settings is a set of short groups, laid out the same way as in the Budget app. Each row shows its current value under its name ("Every morning at 08:00", "Dark · Ocean"), and the whole row is the button or switch; the details you rarely need open in a sheet or a small dialog.
+- **Appearance:** mode, colour theme, **Custom colours** (a sheet) and wallpaper colours. See above.
+- **Tasks and study plan:** how many categories you have (tap to go back to the list, where you filter by them), which study plan is loaded, and **Import my plan (PDF)**.
+- **Reminders:** **Daily reminder** and **Evening summary**, each with an on/off switch. When one is on, its time row opens a dialog to pick the hour and **Send a test notification**.
+- **Laptop sync and updates:** **Sync with the laptop** (with the last result under it), **Connection** (a sheet: find the laptop automatically on whatever Wi-Fi you're on, a backup address, the port and the BaseCamp code, the same one the Budget app uses, then **Save and test connection**), and **App updates**: the installed version, **Check for update**, and **Download and install**. Each time the app opens it also asks the laptop whether there is a newer build, and an **Update available** card appears on the main screen when there is. Updates install over the app and keep all your tasks.
+- **Privacy:** where your tasks are kept.
+- **About:** the version and build. The banner under "Settings" shows the theme and version.
 
 When sync is on, the main screen shows when the last sync happened, with a **Sync now** button. You can also pull the list down to sync.
 
@@ -128,7 +140,7 @@ It checks its own work: the number of day rows, that each week's hours add up to
 - Kotlin and Jetpack Compose (Material 3), single-activity MVVM.
 - Room (SQLite) for storage, with a versioned migration so updates keep your data.
 - WorkManager for the morning reminder and the evening summary.
-- Unit tests cover the banner counters, grouping, the shift rule, plan progress, and a check that the bundled plan matches the PDF (363 activities, 567 hours, 10 milestones, 33 references).
+- Unit tests cover the banner counters, grouping, the shift rule, plan progress, a check that the bundled plan matches the PDF (363 activities, 567 hours, 10 milestones, 33 references), and the colour themes: Classic unchanged role for role, and text contrast (4.5:1) in every other preset and any custom accent.
 
 ### Build
 
@@ -156,7 +168,7 @@ The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
 A separate Windows app, kept in its own project (`../BaseCamp`), shows your progress on the laptop and tells you whether you're on track: status, phases and milestones, weekly reviews, a portfolio tracker, charts, and a memory folder that Claude can read in later projects.
 
-The phone sends it a snapshot over your home Wi-Fi (one way, paired with a code). To set it up, open **Settings** (the gear icon), **Laptop sync**, and enter the address, port and code that BaseCamp shows in its Settings.
+The phone sends it a snapshot over your home Wi-Fi (one way, paired with a code). To set it up, open **Settings** (the gear icon), **Laptop sync and updates**, **Connection**, enter the address, port and code that BaseCamp shows in its Settings, then turn on **Sync with the laptop**.
 
 The snapshot format is defined by two files in this project, which BaseCamp keeps copies of:
 

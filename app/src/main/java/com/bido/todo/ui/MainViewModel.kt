@@ -14,6 +14,10 @@ import com.bido.todo.data.Repository
 import com.bido.todo.data.StudyPlan
 import com.bido.todo.data.Task
 import com.bido.todo.data.TaskGroups
+import com.bido.todo.data.ThemeChoice
+import com.bido.todo.data.ThemeMode
+import com.bido.todo.data.ThemePrefs
+import com.bido.todo.data.Themes
 import com.bido.todo.data.computePlanProgress
 import com.bido.todo.data.computeStats
 import com.bido.todo.data.groupTasks
@@ -59,6 +63,33 @@ data class ShiftResult(val weeks: Int, val moved: Int, val old: Map<Long, Long>)
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = Repository(app)
+
+    // ---- appearance: mode and colour theme (Settings, Appearance) ----------------------------------------------
+
+    private val _theme = MutableStateFlow(ThemePrefs.load(app))
+    /** The chosen mode, colour theme and custom colours; MainActivity hands it to ToDoTheme, so changes show at once. */
+    val theme: StateFlow<ThemeChoice> = _theme
+
+    private fun saveTheme(t: ThemeChoice, redrawWidget: Boolean = false) {
+        val app = getApplication<Application>()
+        _theme.value = t
+        ThemePrefs.save(app, t)
+        if (redrawWidget) TodoWidget.refresh(app)
+    }
+
+    fun setThemeMode(mode: ThemeMode) = saveTheme(_theme.value.copy(mode = mode))
+
+    /** Picks a preset; this also turns wallpaper colours off, since a picked theme is what you want to see. */
+    fun setThemePreset(id: String) = saveTheme(_theme.value.copy(preset = id, dynamicColor = false), redrawWidget = true)
+
+    /** The Custom theme's accent and banner stops (0 = from the accent). Selects Custom. */
+    fun setCustomTheme(accent: Int, bannerStart: Int, bannerEnd: Int) = saveTheme(
+        _theme.value.copy(preset = Themes.CUSTOM, accent = accent, bannerStart = bannerStart, bannerEnd = bannerEnd, dynamicColor = false),
+        redrawWidget = true,
+    )
+
+    /** Wallpaper colours (Android 12 and later); the widget keeps the picked theme. */
+    fun setDynamicColor(on: Boolean) = saveTheme(_theme.value.copy(dynamicColor = on))
 
     /** Epoch day of today, re-checked every minute so the screen rolls over at midnight. */
     val today: StateFlow<Long> = flow {

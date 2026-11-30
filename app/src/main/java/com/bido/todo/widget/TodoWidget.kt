@@ -11,6 +11,8 @@ import com.bido.todo.MainActivity
 import com.bido.todo.R
 import com.bido.todo.data.AppDatabase
 import com.bido.todo.data.Repository
+import com.bido.todo.data.ThemePrefs
+import com.bido.todo.data.Themes
 import com.bido.todo.data.computeStats
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +49,18 @@ class TodoWidget : AppWidgetProvider() {
             )
         }
 
+        /** The background drawable for a preset: the same two-colour gradient as its banner. */
+        private fun background(presetId: String): Int = when (presetId) {
+            "ocean" -> R.drawable.widget_bg_ocean
+            "lagoon" -> R.drawable.widget_bg_lagoon
+            "plum" -> R.drawable.widget_bg_plum
+            "sunset" -> R.drawable.widget_bg_sunset
+            "rose" -> R.drawable.widget_bg_rose
+            "graphite" -> R.drawable.widget_bg_graphite
+            "midnight" -> R.drawable.widget_bg_midnight
+            else -> R.drawable.widget_bg
+        }
+
         private fun open(context: Context, what: String?, code: Int): PendingIntent {
             val intent = Intent(context, MainActivity::class.java)
                 .setAction("open-${what ?: "app"}")
@@ -63,7 +77,11 @@ class TodoWidget : AppWidgetProvider() {
             val stats = computeStats(tasks, today, allTime)
             val overdue = tasks.count { !it.done && it.dueDay < today }
             val left = tasks.count { !it.done && it.dueDay == today }
+            // the chosen colour theme's banner (Custom uses the closest preset; wallpaper colours are not followed here)
+            val theme = Themes.widgetPreset(ThemePrefs.load(context))
             return RemoteViews(context.packageName, R.layout.widget_todo).apply {
+                setInt(R.id.widget_root, "setBackgroundResource", background(theme.id))
+                setTextColor(R.id.widget_add_task, theme.light.primary)
                 setTextViewText(
                     R.id.widget_today,
                     if (stats.dueToday == 0) "Nothing due today" else "${stats.doneToday} of ${stats.dueToday} done",
