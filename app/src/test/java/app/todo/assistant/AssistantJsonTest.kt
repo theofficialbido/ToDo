@@ -1,7 +1,7 @@
-package com.bido.todo.assistant
+package app.todo.assistant
 
-import com.bido.todo.data.Task
-import com.bido.todo.data.TaskItem
+import app.todo.data.Task
+import app.todo.data.TaskItem
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -45,8 +45,8 @@ class AssistantJsonTest {
 
     @Test
     fun shapesCategoriesAndIds() {
-        val arr = JSONArray(AssistantJson.categoriesJson(listOf(1L to "Work", 2L to "Uni")))
-        assertEquals("Uni", arr.getJSONObject(1).getString("name"))
+        val arr = JSONArray(AssistantJson.categoriesJson(listOf(1L to "Work", 2L to "Home")))
+        assertEquals("Home", arr.getJSONObject(1).getString("name"))
         assertEquals(9L, org.json.JSONObject(AssistantJson.idJson(9)).getLong("id"))
     }
 }

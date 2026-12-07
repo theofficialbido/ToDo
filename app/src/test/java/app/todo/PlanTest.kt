@@ -1,13 +1,13 @@
-package com.bido.todo
+package app.todo
 
-import com.bido.todo.data.StudyPlan
-import com.bido.todo.data.Task
-import com.bido.todo.data.TaskItem
-import com.bido.todo.data.computePlanProgress
-import com.bido.todo.data.groupTasks
-import com.bido.todo.data.planTaskTitle
-import com.bido.todo.data.shiftedDates
-import com.bido.todo.data.weekStart
+import app.todo.data.StudyPlan
+import app.todo.data.Task
+import app.todo.data.TaskItem
+import app.todo.data.computePlanProgress
+import app.todo.data.groupTasks
+import app.todo.data.planTaskTitle
+import app.todo.data.shiftedDates
+import app.todo.data.weekStart
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -24,36 +24,33 @@ class PlanTest {
     private fun day(iso: String) = LocalDate.parse(iso).toEpochDay()
 
     @Test
-    fun bundledPlanMatchesThePdf() {
-        assertEquals(8, plan.phases.size)
-        assertEquals(10, plan.milestones.size)
-        assertEquals(33, plan.references.size)
-        assertEquals(363, plan.items.size)
-        // The PDF says 567 planned hours in total.
-        assertEquals(567, plan.items.sumOf { it.minutes } / 60)
-        assertEquals("2026-10-12", plan.start)
-        assertEquals("2027-09-03", plan.end)
+    fun bundledSamplePlanIsConsistent() {
+        assertEquals(2, plan.phases.size)
+        assertEquals(2, plan.milestones.size)
+        assertEquals(3, plan.references.size)
+        assertEquals(16, plan.items.size)
+        assertEquals(18, plan.items.sumOf { it.minutes } / 60)
+        assertEquals("2027-01-09", plan.start)
+        assertEquals("2027-02-05", plan.end)
         // Ids are unique, dates are in range, every R-code resolves.
         assertEquals(plan.items.size, plan.items.map { it.id }.toSet().size)
         assertTrue(plan.items.all { it.date >= plan.start && it.date <= plan.end })
         assertTrue(plan.items.flatMap { it.refs }.all { it in plan.references })
-        assertEquals("2027-08-26", plan.milestones.first { it.id == "EXAM" }.due)
-        // First activity of the plan: install VirtualBox on Mon 12 Oct 2026.
+        assertEquals("2027-02-05", plan.milestones.first { it.id == "EXAM" }.due)
+        // First activity of the plan: a one-hour study session on the first Saturday.
         val first = plan.items.first()
-        assertEquals("2026-10-12", first.date)
-        assertEquals("LAB", first.kind)
-        assertEquals(120, first.minutes)
-        // Week 1 Saturday: the STUDY item carries reference R01.
-        val study = plan.items.first { it.date == "2026-10-17" && it.kind == "STUDY" }
-        assertEquals(listOf("R01"), study.refs)
-        assertEquals("P1 Linux and command line", plan.categoryName("P1"))
+        assertEquals("2027-01-09", first.date)
+        assertEquals("STUDY", first.kind)
+        assertEquals(60, first.minutes)
+        assertEquals(listOf("R01"), first.refs)
+        assertEquals("P1 Foundations", plan.categoryName("P1"))
         assertNotNull(plan.references["R01"]?.link?.takeIf { it.isNotBlank() })
     }
 
     @Test
     fun titlesNameKindAndHours() {
-        assertEquals("Study 1h: Command line basics", planTaskTitle("STUDY", 60, "Command line basics"))
-        assertEquals("Lab 1h 30m: Wireshark", planTaskTitle("LAB", 90, "Wireshark"))
+        assertEquals("Study 1h: Chapter one", planTaskTitle("STUDY", 60, "Chapter one"))
+        assertEquals("Lab 1h 30m: Workshop", planTaskTitle("LAB", 90, "Workshop"))
         assertEquals("Light: Rest.", planTaskTitle("LIGHT", 0, "Rest."))
     }
 

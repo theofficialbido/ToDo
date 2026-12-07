@@ -1,11 +1,11 @@
-package com.bido.todo
+package app.todo
 
-import com.bido.todo.data.Category
-import com.bido.todo.data.CategoryOrder
-import com.bido.todo.data.OrderCodec
-import com.bido.todo.data.Task
-import com.bido.todo.data.TaskItem
-import com.bido.todo.data.TaskOrder
+import app.todo.data.Category
+import app.todo.data.CategoryOrder
+import app.todo.data.OrderCodec
+import app.todo.data.Task
+import app.todo.data.TaskItem
+import app.todo.data.TaskOrder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

@@ -1,6 +1,6 @@
-package com.bido.todo.assistant
+package app.todo.assistant
 
-import com.bido.todo.data.TaskItem
+import app.todo.data.TaskItem
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate

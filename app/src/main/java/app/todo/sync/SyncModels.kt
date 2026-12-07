@@ -1,6 +1,6 @@
-package com.bido.todo.sync
+package app.todo.sync
 
-import com.bido.todo.data.StudyPlan
+import app.todo.data.StudyPlan
 import org.json.JSONArray
 import org.json.JSONObject
 

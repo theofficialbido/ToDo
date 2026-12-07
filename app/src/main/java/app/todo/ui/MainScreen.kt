@@ -1,4 +1,4 @@
-package com.bido.todo.ui
+package app.todo.ui
 
 import android.Manifest
 import androidx.activity.compose.BackHandler
@@ -15,14 +15,14 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
-import com.bido.todo.notify.ReminderPrefs
-import com.bido.todo.notify.Reminders
-import com.bido.todo.sync.UpdateCheck
+import app.todo.notify.ReminderPrefs
+import app.todo.notify.Reminders
+import app.todo.sync.UpdateCheck
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
-import com.bido.todo.data.formatMinutes
+import app.todo.data.formatMinutes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -67,9 +67,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.material3.TextButton
-import com.bido.todo.data.TaskOrder
-import com.bido.todo.data.allDone
-import com.bido.todo.data.bulkSummary
+import app.todo.data.TaskOrder
+import app.todo.data.allDone
+import app.todo.data.bulkSummary
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -105,9 +105,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.bido.todo.data.BannerStats
-import com.bido.todo.data.Task
-import com.bido.todo.data.TaskItem
+import app.todo.data.BannerStats
+import app.todo.data.Task
+import app.todo.data.TaskItem
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime

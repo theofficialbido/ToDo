@@ -1,4 +1,4 @@
-package com.bido.todo.notify
+package app.todo.notify
 
 import android.Manifest
 import android.app.NotificationChannel
@@ -17,10 +17,10 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import com.bido.todo.MainActivity
-import com.bido.todo.data.AppDatabase
-import com.bido.todo.data.Repository
-import com.bido.todo.data.TaskOrder
+import app.todo.MainActivity
+import app.todo.data.AppDatabase
+import app.todo.data.Repository
+import app.todo.data.TaskOrder
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalDate

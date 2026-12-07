@@ -1,4 +1,4 @@
-package com.bido.todo.data
+package app.todo.data
 
 import androidx.room.ColumnInfo
 import androidx.room.Embedded

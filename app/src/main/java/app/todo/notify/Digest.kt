@@ -1,6 +1,6 @@
-package com.bido.todo.notify
+package app.todo.notify
 
-import com.bido.todo.data.Task
+import app.todo.data.Task
 import java.time.DayOfWeek
 import java.time.LocalDate
 

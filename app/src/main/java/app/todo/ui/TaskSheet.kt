@@ -1,4 +1,4 @@
-package com.bido.todo.ui
+package app.todo.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -43,8 +43,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import com.bido.todo.data.Category
-import com.bido.todo.data.Task
+import app.todo.data.Category
+import app.todo.data.Task
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset

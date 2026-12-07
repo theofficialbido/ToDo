@@ -1,8 +1,8 @@
-package com.bido.todo
+package app.todo
 
-import com.bido.todo.data.Task
-import com.bido.todo.notify.eveningDigest
-import com.bido.todo.notify.morningDigest
+import app.todo.data.Task
+import app.todo.notify.eveningDigest
+import app.todo.notify.morningDigest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

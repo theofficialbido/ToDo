@@ -1,4 +1,4 @@
-package com.bido.todo.sync
+package app.todo.sync
 
 import android.content.Context
 import android.content.Intent

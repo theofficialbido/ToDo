@@ -1,4 +1,4 @@
-package com.bido.todo.ui
+package app.todo.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -64,12 +64,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.bido.todo.data.BulkSummary
-import com.bido.todo.data.Category
-import com.bido.todo.data.TaskItem
-import com.bido.todo.data.TaskOrder
-import com.bido.todo.data.deleteMessage
-import com.bido.todo.data.deleteTitle
+import app.todo.data.BulkSummary
+import app.todo.data.Category
+import app.todo.data.Task
+import app.todo.data.TaskItem
+import app.todo.data.TaskOrder
+import app.todo.data.deleteMessage
+import app.todo.data.deleteTitle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -172,9 +173,9 @@ internal class RowEnv(
     val reorderMode: Boolean,
     val drag: TaskDrag,
     val onToggle: (Long, Boolean) -> Unit,
-    val onEdit: (com.bido.todo.data.Task) -> Unit,
-    val onSwipeDone: (com.bido.todo.data.Task) -> Unit,
-    val onSwipeDelete: (com.bido.todo.data.Task) -> Unit,
+    val onEdit: (Task) -> Unit,
+    val onSwipeDone: (Task) -> Unit,
+    val onSwipeDelete: (Task) -> Unit,
     val onSelect: (Long) -> Unit,
     /** (section as shown, task id, -1 up / +1 down) */
     val onMove: (List<TaskItem>, Long, Int) -> Unit,

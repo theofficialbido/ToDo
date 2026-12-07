@@ -1,4 +1,4 @@
-package com.bido.todo.data
+package app.todo.data
 
 /** What a bulk action is about to touch, for the confirmation text. */
 data class BulkSummary(val total: Int, val open: Int, val done: Int, val plan: Int)

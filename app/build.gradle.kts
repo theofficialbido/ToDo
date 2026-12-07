@@ -6,28 +6,44 @@ plugins {
 }
 
 // Android only installs an APK over the installed app (keeping its data) if it has the same package, the same signing
-// key and a higher versionCode. The key is the debug keystore, which stays the same on this laptop. The versionCode is
-// minutes since 2026-01-01, so every build is newer than the last one, and BaseCamp can tell from it when a build was made.
+// key and a higher versionCode. The versionCode is minutes since 2026-01-01, so every build is newer than the last one.
 val appVersionCode = ((System.currentTimeMillis() - 1_767_225_600_000L) / 60_000L).toInt()
 val appVersionName = "1.4"
 
 android {
-    namespace = "com.bido.todo"
+    namespace = "app.todo"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.bido.todo"
+        applicationId = "app.todo"
         minSdk = 26
         targetSdk = 35
         versionCode = appVersionCode
         versionName = appVersionName
     }
 
+    // Release signing comes from RELEASE_STORE_FILE, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS and RELEASE_KEY_PASSWORD
+    // (environment variables or Gradle properties). Without all four, release builds use the debug key.
+    fun signingValue(name: String): String? =
+        (System.getenv(name) ?: providers.gradleProperty(name).orNull)?.takeIf { it.isNotBlank() }
+    val releaseStore = signingValue("RELEASE_STORE_FILE")
+    val releasePassword = signingValue("RELEASE_STORE_PASSWORD")
+    val releaseAlias = signingValue("RELEASE_KEY_ALIAS")
+    val releaseKeyPassword = signingValue("RELEASE_KEY_PASSWORD")
+    val hasReleaseKey = releaseStore != null && releasePassword != null && releaseAlias != null && releaseKeyPassword != null
+    if (hasReleaseKey) {
+        signingConfigs.create("release") {
+            storeFile = file(releaseStore!!)
+            storePassword = releasePassword
+            keyAlias = releaseAlias
+            keyPassword = releaseKeyPassword
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
-            // signed with the local debug key so the APK can be installed directly
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
         }
     }
     lint { checkReleaseBuilds = false }
@@ -42,8 +58,8 @@ android {
 kotlin { jvmToolchain(17) }
 
 /**
- * Builds the APK and publishes it for the phone: copies it and a version.json to %LOCALAPPDATA%\BaseCamp\update\todo, where
- * BaseCamp serves it. BaseCamp runs this task itself when you press "Update phone".
+ * Optional BaseCamp integration: builds the APK and publishes it, with a version.json, to
+ * %LOCALAPPDATA%/BaseCamp/update/todo, where the BaseCamp companion serves it as an update for the phone.
  */
 tasks.register("publishUpdate") {
     group = "distribution"
@@ -54,8 +70,6 @@ tasks.register("publishUpdate") {
         val apk = layout.buildDirectory.file("outputs/apk/release/app-release.apk").get().asFile
         apk.copyTo(File(dir, "app.apk"), overwrite = true)
         File(dir, "version.json").writeText("""{"versionCode":$appVersionCode,"versionName":"$appVersionName"}""")
-        // a copy with a friendly name in the project folder, for installing by hand the first time
-        apk.copyTo(File(rootProject.projectDir, "ToDo.apk"), overwrite = true)
         println("Published ToDo $appVersionName (build $appVersionCode) to $dir")
     }
 }

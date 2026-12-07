@@ -1,4 +1,4 @@
-package com.bido.todo.ui
+package app.todo.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -51,10 +51,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.bido.todo.data.MilestoneState
-import com.bido.todo.data.PhaseProgress
-import com.bido.todo.data.PlanProgress
-import com.bido.todo.data.formatMinutes
+import app.todo.data.MilestoneState
+import app.todo.data.PhaseProgress
+import app.todo.data.PlanProgress
+import app.todo.data.formatMinutes
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -168,7 +168,7 @@ fun PlanScreen(vm: MainViewModel, onBack: () -> Unit) {
 
 @Composable
 private fun PlanHeader(progress: PlanProgress?, today: Long, onBack: () -> Unit) {
-    GradientHeader(title = "Study plan", subtitle = "Security+ and portfolio", onBack = onBack) {
+    GradientHeader(title = "Study plan", subtitle = "Your goals, week by week", onBack = onBack) {
         if (progress != null) {
             val daysToExam = progress.examDay?.let { it - today }
             Row(

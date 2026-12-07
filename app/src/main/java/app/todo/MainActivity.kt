@@ -1,4 +1,4 @@
-package com.bido.todo
+package app.todo
 
 import android.content.Intent
 import android.os.Bundle
@@ -16,10 +16,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.bido.todo.ui.MainScreen
-import com.bido.todo.ui.MainViewModel
-import com.bido.todo.ui.ToDoTheme
-import com.bido.todo.ui.isDarkFor
+import app.todo.ui.MainScreen
+import app.todo.ui.MainViewModel
+import app.todo.ui.ToDoTheme
+import app.todo.ui.isDarkFor
 
 class MainActivity : ComponentActivity() {
     /** Set by the widget and the launcher shortcut: "task" opens the New task sheet straight away. */

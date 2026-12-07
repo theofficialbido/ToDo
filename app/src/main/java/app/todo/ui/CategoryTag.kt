@@ -1,4 +1,4 @@
-package com.bido.todo.ui
+package app.todo.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row

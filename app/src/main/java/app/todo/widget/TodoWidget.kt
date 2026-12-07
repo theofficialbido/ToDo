@@ -1,4 +1,4 @@
-package com.bido.todo.widget
+package app.todo.widget
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -7,13 +7,13 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
-import com.bido.todo.MainActivity
-import com.bido.todo.R
-import com.bido.todo.data.AppDatabase
-import com.bido.todo.data.Repository
-import com.bido.todo.data.ThemePrefs
-import com.bido.todo.data.Themes
-import com.bido.todo.data.computeStats
+import app.todo.MainActivity
+import app.todo.R
+import app.todo.data.AppDatabase
+import app.todo.data.Repository
+import app.todo.data.ThemePrefs
+import app.todo.data.Themes
+import app.todo.data.computeStats
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

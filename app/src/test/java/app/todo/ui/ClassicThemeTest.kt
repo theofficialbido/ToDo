@@ -1,9 +1,9 @@
-package com.bido.todo.ui
+package app.todo.ui
 
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
-import com.bido.todo.data.Themes
+import app.todo.data.Themes
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

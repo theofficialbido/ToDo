@@ -1,4 +1,4 @@
-package com.bido.todo.sync
+package app.todo.sync
 
 import android.content.Context
 import android.os.Build
@@ -12,9 +12,9 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.bido.todo.data.AppDatabase
-import com.bido.todo.data.PlanLoader
-import com.bido.todo.data.TaskItem
+import app.todo.data.AppDatabase
+import app.todo.data.PlanLoader
+import app.todo.data.TaskItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException

@@ -1,4 +1,4 @@
-package com.bido.todo.data
+package app.todo.data
 
 import java.time.LocalDate
 
@@ -26,7 +26,7 @@ fun planTaskTitle(kind: String, minutes: Int, text: String): String {
     return if (hours.isEmpty()) "$label: $text" else "$label $hours: $text"
 }
 
-// Full URLs, "www." addresses, and bare domains such as "linuxcommand.org/tlcl.php" as the plan PDF writes them.
+// Full URLs, "www." addresses, and bare domains such as "example.com/book.php" as the plan PDF writes them.
 private val linkRx = Regex(
     """(?<![@\w.-])(?:(?:https?://|www\.)[^\s<>()"']+|[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*""" +
         """\.(?:com|org|net|io|dev|edu|gov|me|co|app|info|tech)\b(?:/[^\s<>()"']*)?)""",

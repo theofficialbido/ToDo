@@ -1,4 +1,4 @@
-package com.bido.todo.data
+package app.todo.data
 
 import kotlin.math.abs
 import kotlin.math.cbrt

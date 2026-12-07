@@ -1,4 +1,4 @@
-package com.bido.todo.data
+package app.todo.data
 
 import org.json.JSONArray
 import org.json.JSONObject
@@ -39,7 +39,7 @@ data class StudyPlan(
     val items: List<PlanItem>,
     val references: Map<String, PlanReference>,
 ) {
-    /** Name used for the category of a phase's tasks, e.g. "P1 Linux and command line". */
+    /** Name used for the category of a phase's tasks, e.g. "P1 Foundations". */
     fun categoryName(phaseId: String): String {
         val name = phases.firstOrNull { it.id == phaseId }?.name
             ?: if (phaseId == "P0") "Kickoff" else null

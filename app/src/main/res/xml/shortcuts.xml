@@ -8,8 +8,8 @@
         android:shortcutShortLabel="@string/shortcut_task">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetClass="com.bido.todo.MainActivity"
-            android:targetPackage="com.bido.todo">
+            android:targetClass="app.todo.MainActivity"
+            android:targetPackage="app.todo">
             <extra
                 android:name="open"
                 android:value="task" />

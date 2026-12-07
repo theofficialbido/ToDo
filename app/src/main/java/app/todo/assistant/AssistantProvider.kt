@@ -1,21 +1,21 @@
-package com.bido.todo.assistant
+package app.todo.assistant
 
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
-import com.bido.todo.data.AppDatabase
-import com.bido.todo.data.Repository
-import com.bido.todo.sync.LaptopSync
-import com.bido.todo.widget.TodoWidget
+import app.todo.data.AppDatabase
+import app.todo.data.Repository
+import app.todo.sync.LaptopSync
+import app.todo.widget.TodoWidget
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.time.LocalDate
 
 /**
- * Task API for the Jarvis assistant app (same signing key). Authority "com.bido.todo.assistant", guarded by the signature
- * permission "com.bido.permission.ASSISTANT". Everything goes through ContentResolver.call(uri, method, arg, extras);
+ * Task API for the Jarvis assistant app (same signing key). Authority "app.todo.assistant", guarded by the signature
+ * permission "app.todo.permission.ASSISTANT". Everything goes through ContentResolver.call(uri, method, arg, extras);
  * query/insert/update/delete/getType are unsupported.
  *
  * Every reply is a Bundle with `ok` (Boolean), `json` (String payload) and, only when ok is false, `error` (String).
@@ -112,6 +112,6 @@ class AssistantProvider : ContentProvider() {
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
 
     private companion object {
-        const val PERMISSION = "com.bido.permission.ASSISTANT"
+        const val PERMISSION = "app.todo.permission.ASSISTANT"
     }
 }

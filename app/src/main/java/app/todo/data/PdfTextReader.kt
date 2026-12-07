@@ -1,4 +1,4 @@
-package com.bido.todo.data
+package app.todo.data
 
 import java.io.ByteArrayOutputStream
 import java.nio.charset.Charset

@@ -1,4 +1,4 @@
-package com.bido.todo.data
+package app.todo.data
 
 /** Saved orders are plain lists of row ids, kept in preferences (no database column, so no migration). */
 object OrderCodec {

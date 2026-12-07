@@ -1,4 +1,4 @@
-package com.bido.todo.ui
+package app.todo.ui
 
 import android.Manifest
 import android.os.Build
@@ -104,13 +104,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.bido.todo.data.ThemeChoice
-import com.bido.todo.data.ThemeMode
-import com.bido.todo.data.ThemeSpec
-import com.bido.todo.data.Themes
-import com.bido.todo.sync.SyncSettings
-import com.bido.todo.sync.UpdateCheck
-import com.bido.todo.sync.Updater
+import app.todo.data.ThemeChoice
+import app.todo.data.ThemeMode
+import app.todo.data.ThemeSpec
+import app.todo.data.Themes
+import app.todo.sync.SyncSettings
+import app.todo.sync.UpdateCheck
+import app.todo.sync.Updater
 import kotlinx.coroutines.launch
 import java.time.format.DateTimeFormatter
 
@@ -551,7 +551,7 @@ private fun SyncCard(vm: MainViewModel, s: SyncSettings, syncing: Boolean, onCon
             warning = if (s.enabled && failed) status else null,
             infoTitle = "Laptop sync",
             info = "Sends your progress to BaseCamp on your laptop over the same Wi-Fi, never to a server. Everything works " +
-                "on the phone without it. Uses the same BaseCamp code as the Budget app.",
+                "on the phone without it. Uses the same BaseCamp code as the BudgetSync app.",
         ) { on ->
             when {
                 !on -> vm.saveSync(false, s.host, s.port, s.code)
@@ -636,7 +636,7 @@ private fun ConnectionSheet(vm: MainViewModel, s: SyncSettings, syncing: Boolean
         OutlinedTextField(
             value = host,
             onValueChange = { host = it.trim() },
-            label = { Text(if (s.autoDiscover) "Backup address (e.g. 192.168.1.23)" else "Laptop address (e.g. 192.168.1.23)") },
+            label = { Text(if (s.autoDiscover) "Backup address (your laptop's IP)" else "Laptop address (your laptop's IP)") },
             singleLine = true,
             shape = RoundedCornerShape(Corners.tile),
             modifier = Modifier.fillMaxWidth(),
@@ -661,7 +661,7 @@ private fun ConnectionSheet(vm: MainViewModel, s: SyncSettings, syncing: Boolean
             )
         }
         Text(
-            "The same code as in the Budget app. BaseCamp shows it in its Settings." +
+            "The same code as in the BudgetSync app. BaseCamp shows it in its Settings." +
                 if (!s.enabled) " Then turn on Sync with the laptop." else "",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

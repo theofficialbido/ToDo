@@ -1,4 +1,4 @@
-package com.bido.todo.sync
+package app.todo.sync
 
 import java.security.MessageDigest
 import java.security.SecureRandom

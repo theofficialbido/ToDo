@@ -1,4 +1,4 @@
-package com.bido.todo.ui
+package app.todo.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts

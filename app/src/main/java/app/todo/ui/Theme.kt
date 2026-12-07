@@ -1,4 +1,4 @@
-package com.bido.todo.ui
+package app.todo.ui
 
 import android.content.res.Configuration
 import android.os.Build
@@ -54,11 +54,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.bido.todo.data.SchemeColors
-import com.bido.todo.data.ThemeChoice
-import com.bido.todo.data.ThemeMode
-import com.bido.todo.data.ThemeSpec
-import com.bido.todo.data.Themes
+import app.todo.data.SchemeColors
+import app.todo.data.ThemeChoice
+import app.todo.data.ThemeMode
+import app.todo.data.ThemeSpec
+import app.todo.data.Themes
 
 // The sister of the Budget app's look (gradient banner, soft tiles, rounded cards, notice cards), in ToDo's own
 // indigo into teal ("Classic", the default), so the two never get mixed up. Since 1.4 the user can pick another colour

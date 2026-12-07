@@ -1,6 +1,7 @@
-package com.bido.todo.sync
+package app.todo.sync
 
 import android.app.ActivityManager
+import app.todo.notify.Reminders
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -36,7 +37,7 @@ object SelfUpdater {
     private const val WORK = "self-update"
     private const val CHANNEL = "app-update"
     private const val NOTIFY_ID = 7301
-    internal const val ACTION_STATUS = "com.bido.todo.SELF_UPDATE_STATUS"
+    internal const val ACTION_STATUS = "app.todo.SELF_UPDATE_STATUS"
     private const val PREFS = "self_update"
     /** After asking once, the same build is not downloaded and offered again for this long. */
     private const val RETRY_MS = 60 * 60 * 1000L
@@ -186,7 +187,7 @@ class SelfUpdateReceiver : BroadcastReceiver() {
                 // the new build swaps in the Wi-Fi-only periodic job, then syncs so the laptop sees the new version
                 LaptopSync.schedule(context)
                 LaptopSync.requestSoon(context)
-                com.bido.todo.notify.Reminders.ensureScheduled(context)
+                Reminders.ensureScheduled(context)
             }
         }
     }

@@ -1,4 +1,4 @@
-package com.bido.todo.sync
+package app.todo.sync
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -7,8 +7,8 @@ import org.junit.Test
 
 class SyncJsonTest {
     private val task = SyncTask(
-        id = 7, planItemId = "w01-2026-10-17-0", title = "Study 1h: Command line basics", dueDay = 20_000,
-        done = true, completedDay = 20_001, category = "P1 Linux and command line", kind = "STUDY",
+        id = 7, planItemId = "w01-2026-10-17-0", title = "Study 1h: Chapter one", dueDay = 20_000,
+        done = true, completedDay = 20_001, category = "P1 Foundations", kind = "STUDY",
         plannedMinutes = 60, refs = listOf("R01"), weekNo = 1, phaseId = "P1",
     )
 

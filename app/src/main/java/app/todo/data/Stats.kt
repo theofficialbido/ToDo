@@ -1,4 +1,4 @@
-package com.bido.todo.data
+package app.todo.data
 
 data class BannerStats(val dueToday: Int, val doneToday: Int, val allTimeDone: Int)
 

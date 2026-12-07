@@ -1,4 +1,4 @@
-package com.bido.todo.sync
+package app.todo.sync
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

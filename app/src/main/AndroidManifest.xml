@@ -8,8 +8,8 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Lets only apps signed with the same key (the Jarvis assistant) use the assistant provider below. -->
     <permission
-        android:name="com.bido.permission.ASSISTANT"
-        android:label="Personal assistant access"
+        android:name="app.todo.permission.ASSISTANT"
+        android:label="Assistant access"
         android:protectionLevel="signature" />
     <application
         android:allowBackup="false"
@@ -42,9 +42,9 @@
         <!-- Task API for the Jarvis assistant; see AssistantProvider. Signature permission, checked again in call(). -->
         <provider
             android:name=".assistant.AssistantProvider"
-            android:authorities="com.bido.todo.assistant"
+            android:authorities="app.todo.assistant"
             android:exported="true"
-            android:permission="com.bido.permission.ASSISTANT" />
+            android:permission="app.todo.permission.ASSISTANT" />
         <receiver
             android:name=".widget.TodoWidget"
             android:exported="false">

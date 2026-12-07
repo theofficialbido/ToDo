@@ -1,7 +1,11 @@
-﻿.gradle/
+.gradle/
 .kotlin/
 build/
 app/build/
 local.properties
+signing.env
 *.apk
+*.aab
+*.jks
+*.keystore
 .idea/

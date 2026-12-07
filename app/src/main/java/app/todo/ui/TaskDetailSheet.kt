@@ -1,4 +1,4 @@
-package com.bido.todo.ui
+package app.todo.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,12 +39,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.bido.todo.data.StudyPlan
-import com.bido.todo.data.TaskItem
-import com.bido.todo.data.findLinks
-import com.bido.todo.data.formatMinutes
-import com.bido.todo.data.kindLabel
-import com.bido.todo.data.linkUrl
+import app.todo.data.StudyPlan
+import app.todo.data.TaskItem
+import app.todo.data.findLinks
+import app.todo.data.formatMinutes
+import app.todo.data.kindLabel
+import app.todo.data.linkUrl
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
