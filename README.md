@@ -41,6 +41,19 @@ It needs no account and no cloud. Tasks live on your phone, grouped by category 
 - Import your own plan from a PDF on the device (see Getting started). A small sample plan is bundled so you can see how it works.
 - "Behind? Shift the plan" moves every unfinished plan task later by 1 to 4 weeks, never into the past, with Undo.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/tasks.png" alt="Today at a glance" width="200"><br><sub>Today at a glance</sub></td>
+    <td align="center"><img src="docs/screenshots/study-plan.png" alt="Week-by-week study plan" width="200"><br><sub>Week-by-week study plan</sub></td>
+    <td align="center"><img src="docs/screenshots/settings.png" alt="Themes and settings" width="200"><br><sub>Themes and settings</sub></td>
+    <td align="center"><img src="docs/screenshots/dark-theme.png" alt="Dark mode, Lagoon theme" width="200"><br><sub>Dark mode, Lagoon theme</sub></td>
+  </tr>
+</table>
+
+Shown with the built-in sample data.
+
 ## Download and install
 
 Get the latest APK from the [Releases page](../../releases/latest).
