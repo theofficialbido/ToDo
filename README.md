@@ -2,7 +2,7 @@
 
 **One calm task list for work, study and long-term goals. Private, offline, and it shows at a glance whether you are on track.**
 
-![Platform](https://img.shields.io/badge/platform-Android-3DDC84) ![Min Android](https://img.shields.io/badge/Android-8.0%2B-blue) ![Version](https://img.shields.io/badge/version-1.4-informational) ![Privacy](https://img.shields.io/badge/accounts-none-brightgreen)
+![Platform](https://img.shields.io/badge/platform-Android-3DDC84) ![Min Android](https://img.shields.io/badge/Android-8.0%2B-blue) ![Version](https://img.shields.io/badge/version-1.5-informational) ![Privacy](https://img.shields.io/badge/accounts-none-brightgreen)
 
 ## Overview
 
@@ -27,6 +27,9 @@ It needs no account and no cloud. Tasks live on your phone, grouped by category 
 - Mode: System, Light or Dark.
 - Eight colour themes (Classic, Ocean, Lagoon, Plum, Sunset, Rose, Graphite, Midnight), a custom accent, and wallpaper colours on Android 12 and later. Text contrast is kept readable in every theme.
 - A home-screen widget with today's tasks that follows the chosen theme.
+
+**Automatic updates**
+- ToDo checks the latest GitHub release about once a day (switch it off in Settings, Updates), shows the release notes, and installs the new version over the app after checking it is signed with the same key. "Check now" is there too, and you can skip a version. BaseCamp on your laptop remains an optional second update source.
 
 **Reminders**
 - An optional morning notification listing what is due and overdue, and an optional evening summary of what is still open. Hours are configurable; both are worked out on the device.
@@ -53,7 +56,8 @@ Requires Android 8.0 (API 26) or newer. Installing a newer build over an older o
 1. Open the app and tap **New task**. Type a title, pick a due date and a category (type a new name to create one).
 2. Swipe left to complete a task, swipe right to delete, or press and hold to select several.
 3. Open **Settings** (gear icon) to choose a theme and turn on the morning and evening reminders.
-4. Optional: tap **Load example** on the main screen to try the bundled sample plan, or choose **Import my plan (PDF)** in the Plan screen.
+4. Want to look around first? On an empty list tap **Try with sample data** (or Settings, Tasks and study plan, **Load sample data**). It adds invented tasks, four categories and the example plan; **Clear sample data** in the same place removes exactly those again.
+5. Optional: tap **Load example** on the main screen to try the bundled sample plan, or choose **Import my plan (PDF)** in the Plan screen.
 
 **Importing a plan PDF.** Choose a PDF, review the preview (title, dates, number of activities, total hours, milestones and any problems noticed), then tap Import. Unfinished tasks of the previous plan are removed, finished ones stay as completed tasks, and your own tasks are never touched. The importer expects a text-based PDF with a "Week N" heading per week, the week's date range (for example "Sat 31 Oct - Fri 6 Nov 2026"), then a row per day with activities such as `STUDY 1h`, `LAB 2h`, `PROJECT`, `PRACTICE`, `REVIEW`, `LIGHT` or `EXAM`. Phase descriptions, a milestone table (M1, M2 ... GATE, EXAM) and a references table (R01, R02 ...) are used when present. Scanned or password-protected PDFs cannot be read, and the app says so.
 
@@ -61,14 +65,14 @@ Requires Android 8.0 (API 26) or newer. Installing a newer build over an older o
 
 - No account, no analytics, no ads. Tasks, categories, settings and progress are stored on your phone.
 - Android backup is switched off, so nothing is copied to cloud backups.
-- The only network traffic is the optional sync with the BaseCamp companion on your own Wi-Fi (see below). Links you tap in a plan task open in your browser.
+- Network traffic: the optional sync with the BaseCamp companion on your own Wi-Fi (see below), and update checks, which contact api.github.com (and GitHub's download servers when you install) with no personal data sent. Turn the checks off in Settings, Updates. Links you tap in a plan task open in your browser.
 
 | Permission | Why it is needed |
 |---|---|
 | `POST_NOTIFICATIONS` | Morning and evening reminders, and update notices. |
-| `INTERNET`, `ACCESS_NETWORK_STATE` | Talk to the optional BaseCamp companion on your local network and check the connection type. |
+| `INTERNET`, `ACCESS_NETWORK_STATE` | Check GitHub for updates, talk to the optional BaseCamp companion on your local network and check the connection type. |
 | `ACCESS_WIFI_STATE`, `CHANGE_WIFI_MULTICAST_STATE` | Find BaseCamp on the current Wi-Fi network (mDNS discovery). |
-| `REQUEST_INSTALL_PACKAGES` | Install an app update offered by BaseCamp. |
+| `REQUEST_INSTALL_PACKAGES` | Install an app update (from GitHub Releases, or offered by BaseCamp). Android asks you to allow it once. |
 | `app.todo.permission.ASSISTANT` (signature level) | Lets only apps signed with the same key use the optional assistant API. Other apps cannot access it. |
 
 ## Works great with
@@ -105,6 +109,8 @@ RELEASE_STORE_FILE
 RELEASE_STORE_PASSWORD
 RELEASE_KEY_ALIAS
 RELEASE_KEY_PASSWORD
+Forks can point the updater at their own releases with `./gradlew assembleRelease -PupdateRepo=owner/name` (default `theofficialbido/ToDo`). Releases use the tag `v<versionName>` and one `.apk` asset.
+
 ```
 
 Optional BaseCamp integration: `./gradlew publishUpdate` builds the release APK and copies it with a `version.json` to `%LOCALAPPDATA%\BaseCamp\update\todo` on Windows. The snapshot format BaseCamp reads is defined in `app/src/main/java/app/todo/sync/SyncModels.kt` and `app/src/main/java/app/todo/data/PlanModels.kt`.

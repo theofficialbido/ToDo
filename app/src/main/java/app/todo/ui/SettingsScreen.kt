@@ -34,6 +34,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.Contrast
@@ -110,6 +112,7 @@ import app.todo.data.ThemeSpec
 import app.todo.data.Themes
 import app.todo.sync.SyncSettings
 import app.todo.sync.UpdateCheck
+import app.todo.sync.UpdateSource
 import app.todo.sync.Updater
 import kotlinx.coroutines.launch
 import java.time.format.DateTimeFormatter
@@ -217,8 +220,12 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                     }
                 }
 
-                // ---- Laptop sync and updates ---------------------------------------------------------------------
-                SectionTitle("Laptop sync and updates")
+                // ---- Updates ---------------------------------------------------------------------------------------
+                SectionTitle("Updates")
+                AppCard { UpdatesCard(vm) }
+
+                // ---- Laptop sync ------------------------------------------------------------------------------------
+                SectionTitle("Laptop sync")
                 AppCard { SyncCard(vm, sync, syncing, onConnection = { sheet = SettingsSheet.CONNECTION }) }
 
                 // ---- Privacy -------------------------------------------------------------------------------------
@@ -233,7 +240,8 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                             "Your data",
                             "Tasks, categories and progress are stored on this phone only. Android backup is switched off, so " +
                                 "nothing goes to Google and a new phone starts with an empty list. Laptop sync only sends a copy " +
-                                "to BaseCamp on your own laptop over your Wi-Fi; it can't restore it to a phone.",
+                                "to BaseCamp on your own laptop over your Wi-Fi; it can't restore it to a phone. Update checks contact " +
+                                "api.github.com and send no personal data.",
                         )
                     }
                 }
@@ -515,28 +523,28 @@ private fun TasksCard(vm: MainViewModel, onBack: () -> Unit) {
             if (importing) "Reading…" else "Builds dated tasks and milestones from your PDF, on this phone",
             chevron = false, onClick = { if (!importing) pickPdf() },
         )
+        RowDivider()
+        val sampleActive by vm.sampleActive.collectAsState()
+        val hasTasks by vm.hasTasks.collectAsState()
+        NavRow(
+            if (sampleActive) Icons.Rounded.Delete else Icons.Rounded.AutoAwesome,
+            if (sampleActive) "Clear sample data" else "Load sample data",
+            when {
+                sampleActive -> "Removes the invented tasks and categories. Your own tasks stay."
+                hasTasks -> "Only available when your task list is empty"
+                else -> "Fills the list with invented tasks and the example plan, to look around"
+            },
+            chevron = false,
+            onClick = { if (sampleActive) vm.clearSampleData() else if (!hasTasks) vm.loadSampleData() },
+        )
     }
 }
 
-// ---- laptop sync and updates ------------------------------------------------------------------------------------
+// ---- laptop sync -------------------------------------------------------------------------------------------------
 
-/** Sync on or off with its last result, the connection (in a sheet), and app updates. */
-@OptIn(ExperimentalLayoutApi::class)
+/** Sync on or off with its last result, and the connection (in a sheet). */
 @Composable
 private fun SyncCard(vm: MainViewModel, s: SyncSettings, syncing: Boolean, onConnection: () -> Unit) {
-    val ctx = LocalContext.current
-    val update by vm.update.collectAsState()
-    val checking by vm.checkingUpdate.collectAsState()
-    val installed = remember { Updater.installedVersion(ctx) }
-    // Re-read the "install unknown apps" permission when coming back from Android's settings screen.
-    var canInstall by remember { mutableStateOf(Updater.canInstall(ctx)) }
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) canInstall = Updater.canInstall(ctx) }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
     val status = syncStatusText(s.lastStatus, s.lastSyncMillis, syncing)
     val failed = !syncing && s.lastStatus.isNotEmpty() && !s.lastStatus.startsWith("Synced")
     Column(Modifier.padding(vertical = Spacing.xs)) {
@@ -571,36 +579,97 @@ private fun SyncCard(vm: MainViewModel, s: SyncSettings, syncing: Boolean, onCon
             },
             onClick = onConnection,
         )
-        RowDivider()
+    }
+}
+
+// ---- updates ----------------------------------------------------------------------------------------------------
+
+/** The current version, automatic checks, "Check now" with its result, the last check, and where updates come from. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun UpdatesCard(vm: MainViewModel) {
+    val ctx = LocalContext.current
+    val update by vm.update.collectAsState()
+    val checking by vm.checkingUpdate.collectAsState()
+    val progress by vm.downloadProgress.collectAsState()
+    val auto by vm.autoUpdate.collectAsState()
+    val source by vm.updateSource.collectAsState()
+    val lastChecked by vm.lastChecked.collectAsState()
+    val installed = remember { Updater.installedVersion(ctx) }
+    // Re-read the "install unknown apps" permission when coming back from Android's settings screen.
+    var canInstall by remember { mutableStateOf(Updater.canInstall(ctx)) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) canInstall = Updater.canInstall(ctx) }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val github = source == UpdateSource.GITHUB
+    val lastText = if (lastChecked > 0) {
+        "Last checked " + java.time.Instant.ofEpochMilli(lastChecked).atZone(java.time.ZoneId.systemDefault())
+            .format(DateTimeFormatter.ofPattern("d MMM HH:mm"))
+    } else "Not checked yet"
+
+    Column(Modifier.padding(vertical = Spacing.xs)) {
         SettingRow(
-            Icons.Rounded.SystemUpdate, "App updates",
+            Icons.Rounded.SystemUpdate, "ToDo ${installed.second}",
             when (val u = update) {
-                is UpdateCheck.Available -> "Update available: ${u.info.versionName} (build ${u.info.versionCode})"
-                is UpdateCheck.UpToDate -> "You have the latest version"
+                is UpdateCheck.Available -> "Version ${u.info.versionName} is available"
+                is UpdateCheck.UpToDate -> "You're up to date"
                 is UpdateCheck.Failed -> "Installed: ${installed.second} (build ${installed.first})"
                 null -> "Installed: ${installed.second} (build ${installed.first})"
-            },
+            } + " · $lastText",
             warning = (update as? UpdateCheck.Failed)?.message,
         ) {
             InfoButton(
                 "App updates",
-                "Updates come from your laptop and install over this app, so your tasks, plan and settings are kept. Each " +
-                    "time the app opens it also asks the laptop whether there is a newer build.",
+                if (github) "ToDo looks for a newer release on GitHub and installs it over this app, so your tasks, plan and " +
+                    "settings are kept. Only api.github.com is contacted and no personal data is sent. The download is checked " +
+                    "to be signed with the same key as this app before Android is asked to install it."
+                else "Updates come from your laptop (BaseCamp) and install over this app, so your tasks, plan and settings are kept.",
             )
         }
+        RowDivider()
+        SettingSwitchRow(
+            Icons.Rounded.Schedule, "Check for updates automatically",
+            if (!github) "Only for GitHub updates. The laptop is checked when the app opens."
+            else if (auto) "About once a day, when you're online" else "Off",
+            auto,
+        ) { vm.setAutoUpdate(it) }
+        RowDivider()
+        SettingSwitchRow(
+            Icons.Rounded.Router, "Get updates from my laptop instead",
+            if (github) "Off · updates come from GitHub" else "On · updates come from BaseCamp (set up laptop sync below)",
+            !github,
+        ) { vm.setUpdateSource(if (it) UpdateSource.LAPTOP else UpdateSource.GITHUB) }
         FlowRow(
             Modifier.padding(start = Spacing.md, end = Spacing.md, bottom = Spacing.sm),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             OutlinedButton(onClick = { vm.checkForUpdate() }, enabled = !checking, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(if (checking) "Working…" else "Check for update")
+                Text(if (checking && progress == null) "Checking…" else "Check now")
             }
             if (update is UpdateCheck.Available) {
                 Button(
                     onClick = { if (canInstall) vm.installUpdate() else Updater.openInstallPermissionSettings(ctx) },
                     enabled = !checking, modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text(if (canInstall) "Download and install" else "Allow installs, then tap again") }
+                ) {
+                    Text(
+                        when {
+                            progress != null -> if ((progress ?: -1f) >= 0f) "Downloading ${((progress ?: 0f) * 100).toInt()}%" else "Downloading…"
+                            canInstall -> "Download and install"
+                            else -> "Allow installs, then tap again"
+                        },
+                    )
+                }
             }
+        }
+        if (!canInstall && update is UpdateCheck.Available) {
+            Text(
+                "Android needs your OK once before an app can install updates. The button opens that setting for ToDo.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = Spacing.md, end = Spacing.md, bottom = Spacing.sm),
+            )
         }
     }
 }

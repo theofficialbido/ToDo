@@ -31,6 +31,9 @@ import app.todo.sync.PushResult
 import app.todo.sync.SyncPrefs
 import app.todo.sync.SyncSettings
 import app.todo.sync.UpdateCheck
+import app.todo.sync.UpdateInfo
+import app.todo.sync.UpdatePrefs
+import app.todo.sync.UpdateSource
 import app.todo.sync.Updater
 import app.todo.notify.ReminderPrefs
 import app.todo.notify.Reminders
@@ -276,16 +279,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var pushAgain = false
 
     /**
-     * Called every time the app comes to the foreground (cold start or back from the background): syncs, then asks the
-     * laptop whether it has a newer build, so an "Update available" card can show, as in the Budget app.
+     * Called every time the app comes to the foreground: syncs with the laptop if that is on, and checks for an update
+     * when one is due (GitHub: at most once a day; laptop: each time, as before).
      */
     fun onOpen() {
         viewModelScope.launch {
-            val s = SyncPrefs.load(getApplication())
-            if (s.enabled && s.configured) {
-                pushNow()
-                checkForUpdateNow(force = false)
-            }
+            val app = getApplication<Application>()
+            val s = SyncPrefs.load(app)
+            if (s.enabled && s.configured) pushNow()
+            val source = UpdatePrefs.source(app)
+            val wanted = if (source == UpdateSource.GITHUB) UpdatePrefs.auto(app) && UpdatePrefs.due(app) else s.enabled && s.configured
+            if (wanted) checkForUpdateNow(force = false)
         }
     }
 
@@ -305,16 +309,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- app updates -----------------------------------------------------------------------------------------
 
-    private val _update = MutableStateFlow<UpdateCheck?>(null)
+    // A release an earlier background check found shows straight away, before any new check.
+    private val _update = MutableStateFlow<UpdateCheck?>(Updater.pending(app))
     val update: StateFlow<UpdateCheck?> = _update
     private val _checkingUpdate = MutableStateFlow(false)
     val checkingUpdate: StateFlow<Boolean> = _checkingUpdate
+
+    /** Download progress 0..1 while an update downloads, -1 when its size is unknown, null otherwise. */
+    private val _downloadProgress = MutableStateFlow<Float?>(null)
+    val downloadProgress: StateFlow<Float?> = _downloadProgress
+
+    private val _updateSource = MutableStateFlow(UpdatePrefs.source(app))
+    val updateSource: StateFlow<UpdateSource> = _updateSource
+    private val _autoUpdate = MutableStateFlow(UpdatePrefs.auto(app))
+    val autoUpdate: StateFlow<Boolean> = _autoUpdate
+    private val _lastChecked = MutableStateFlow(UpdatePrefs.lastChecked(app))
+    val lastChecked: StateFlow<Long> = _lastChecked
+    private val _skipped = MutableStateFlow(UpdatePrefs.skipped(app))
+    /** The in-app "update available" prompt was closed with Later; it comes back the next time the app opens. */
+    private val _promptDismissed = MutableStateFlow(false)
+
+    /** The update to offer in the in-app prompt, or null when there is none, it was skipped or "Later" was tapped. */
+    val updatePrompt: StateFlow<UpdateInfo?> = combine(_update, _skipped, _promptDismissed) { u, skipped, dismissed ->
+        (u as? UpdateCheck.Available)?.info?.takeIf { it.versionName != skipped && !dismissed }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** One-off messages for the snackbar, such as an install that failed. */
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages = _messages.asSharedFlow()
 
-    /** Asks the laptop whether it has a newer build of this app. */
+    /** Asks the chosen source (GitHub, or the laptop) whether there is a newer build of this app. */
     fun checkForUpdate() {
         viewModelScope.launch { checkForUpdateNow(force = true) }
     }
@@ -322,21 +346,68 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun checkForUpdateNow(force: Boolean) {
         _checkingUpdate.value = true
         try {
-            _update.value = Updater.check(getApplication(), force)
+            val result = Updater.check(getApplication(), force)
+            _update.value = result
+            _lastChecked.value = UpdatePrefs.lastChecked(getApplication())
+            if (result is UpdateCheck.Available) _promptDismissed.value = false
         } finally {
             _checkingUpdate.value = false
         }
     }
 
-    /** Downloads the published build and opens Android's installer; the install keeps every task. */
+    /** Downloads the new build, checks its signature and opens Android's installer; the install keeps every task. */
     fun installUpdate() {
+        val info = (_update.value as? UpdateCheck.Available)?.info
         viewModelScope.launch {
             _checkingUpdate.value = true
+            _downloadProgress.value = -1f
             try {
-                Updater.downloadAndInstall(getApplication())?.let { _messages.tryEmit(it) }
+                Updater.downloadAndInstall(getApplication(), info) { _downloadProgress.value = it }?.let { _messages.tryEmit(it) }
             } finally {
+                _downloadProgress.value = null
                 _checkingUpdate.value = false
             }
+        }
+    }
+
+    fun postponeUpdate() { _promptDismissed.value = true }
+
+    fun skipUpdate() {
+        val info = (_update.value as? UpdateCheck.Available)?.info ?: return
+        UpdatePrefs.skip(getApplication(), info.versionName)
+        _skipped.value = info.versionName
+    }
+
+    fun setAutoUpdate(on: Boolean) {
+        UpdatePrefs.setAuto(getApplication(), on)
+        _autoUpdate.value = on
+        Updater.scheduleChecks(getApplication())
+    }
+
+    fun setUpdateSource(source: UpdateSource) {
+        UpdatePrefs.setSource(getApplication(), source)
+        _updateSource.value = source
+        _update.value = if (source == UpdateSource.GITHUB) Updater.pending(getApplication()) else null
+        Updater.scheduleChecks(getApplication())
+    }
+
+    // ---- sample data -----------------------------------------------------------------------------------------
+
+    val sampleActive: StateFlow<Boolean> = repo.sampleActive
+    val hasTasks: StateFlow<Boolean> = repo.tasks.map { it.isNotEmpty() }.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    /** Fills an empty list with invented tasks (marked so [clearSampleData] removes exactly those). */
+    fun loadSampleData() {
+        viewModelScope.launch {
+            val ok = runCatching { repo.loadSample(today.value) }.getOrDefault(false)
+            _messages.tryEmit(if (ok) "Sample data loaded. Clear it any time in Settings." else "Sample data can only be loaded into an empty list.")
+        }
+    }
+
+    fun clearSampleData() {
+        viewModelScope.launch {
+            runCatching { repo.clearSample() }
+            _messages.tryEmit("Sample data cleared")
         }
     }
 
@@ -344,6 +415,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         startAutoSync()
         LaptopSync.schedule(app)
         viewModelScope.launch { _plan.value = runCatching { repo.plan() }.getOrNull() }
+        Updater.scheduleChecks(app)
         Reminders.ensureScheduled(app) // keeps the schedules alive after app updates
     }
 

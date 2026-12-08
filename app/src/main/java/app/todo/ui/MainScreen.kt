@@ -34,6 +34,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import app.todo.sync.Updater
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -165,6 +169,8 @@ private fun TaskListScreen(
     val categories by vm.categories.collectAsState()
     val today by vm.today.collectAsState()
     val update by vm.update.collectAsState()
+    val updatePrompt by vm.updatePrompt.collectAsState()
+    val downloadProgress by vm.downloadProgress.collectAsState()
     val sync by vm.sync.collectAsState()
     val syncing by vm.syncing.collectAsState()
     val selection by vm.selection.collectAsState()
@@ -243,6 +249,44 @@ private fun TaskListScreen(
         sec.groupBy { it.task.dueDay }.any { it.value.size > 1 }
     }
     LaunchedEffect(anyReorderable) { if (!anyReorderable) reorderMode = false }
+
+    updatePrompt?.let { info ->
+        val ctx = LocalContext.current
+        val downloading = downloadProgress != null
+        AlertDialog(
+            onDismissRequest = { if (!downloading) vm.postponeUpdate() },
+            title = { Text("Version ${info.versionName} is available") },
+            text = {
+                Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                    Text(info.notes.trim().ifEmpty { "A new version of ToDo is ready. Your tasks are kept." })
+                    if (downloading) {
+                        Spacer(Modifier.height(12.dp))
+                        val p = downloadProgress ?: -1f
+                        if (p >= 0f) LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                        else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !downloading,
+                    onClick = {
+                        if (Updater.canInstall(ctx)) vm.installUpdate()
+                        else {
+                            scope.launch { snackbar.showSnackbar("Allow ToDo to install apps in the next screen, then tap Update again.") }
+                            Updater.openInstallPermissionSettings(ctx)
+                        }
+                    },
+                ) { Text(if (downloading) "Downloading…" else "Update") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(enabled = !downloading, onClick = { vm.skipUpdate() }) { Text("Skip this version") }
+                    TextButton(enabled = !downloading, onClick = { vm.postponeUpdate() }) { Text("Later") }
+                }
+            },
+        )
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -387,7 +431,10 @@ private fun TaskListScreen(
 
             if (nothingAtAll) {
                 item(key = "empty") {
-                    EmptyState("Nothing to do yet", "Tap \"New task\" to add your first one.")
+                    EmptyState(
+                        "Nothing to do yet", "Tap \"New task\" to add your first one.",
+                        actionLabel = "Try with sample data", onAction = { vm.loadSampleData() },
+                    )
                 }
             } else if (nothingShown) {
                 item(key = "empty-filter") { EmptyState("Nothing here", "No tasks in this category.") }
@@ -557,7 +604,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.taskRows(
 }
 
 @Composable
-private fun EmptyState(title: String, subtitle: String) {
+private fun EmptyState(title: String, subtitle: String, actionLabel: String? = null, onAction: () -> Unit = {}) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -576,6 +623,9 @@ private fun EmptyState(title: String, subtitle: String) {
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 4.dp),
         )
+        if (actionLabel != null) {
+            OutlinedButton(onClick = onAction, modifier = Modifier.padding(top = 16.dp).heightIn(min = 48.dp)) { Text(actionLabel) }
+        }
     }
 }
 
