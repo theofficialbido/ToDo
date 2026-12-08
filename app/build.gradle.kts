@@ -8,7 +8,9 @@ plugins {
 // Android only installs an APK over the installed app (keeping its data) if it has the same package, the same signing
 // key and a higher versionCode. The versionCode is minutes since 2026-01-01, so every build is newer than the last one.
 val appVersionCode = ((System.currentTimeMillis() - 1_767_225_600_000L) / 60_000L).toInt()
-val appVersionName = "1.4"
+val appVersionName = "1.5"
+// GitHub repository ("owner/name") whose latest release the in-app updater checks. Forks can pass -PupdateRepo=you/ToDo.
+val updateRepo = providers.gradleProperty("updateRepo").orNull?.takeIf { it.isNotBlank() } ?: "theofficialbido/ToDo"
 
 android {
     namespace = "app.todo"
@@ -20,6 +22,7 @@ android {
         targetSdk = 35
         versionCode = appVersionCode
         versionName = appVersionName
+        buildConfigField("String", "UPDATE_REPO", "\"$updateRepo\"")
     }
 
     // Release signing comes from RELEASE_STORE_FILE, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS and RELEASE_KEY_PASSWORD
@@ -48,7 +51,10 @@ android {
     }
     lint { checkReleaseBuilds = false }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

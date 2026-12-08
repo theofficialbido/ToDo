@@ -76,6 +76,15 @@ interface TaskDao {
 
     @Query("SELECT * FROM tasks WHERE done = 0 AND dueDay <= :day ORDER BY dueDay, id")
     suspend fun openDueUpTo(day: Long): List<Task>
+
+    @Query("SELECT * FROM tasks WHERE id IN (:ids)")
+    suspend fun byIds(ids: List<Long>): List<Task>
+
+    @Query("DELETE FROM tasks WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<Long>)
+
+    @Query("SELECT COUNT(*) FROM tasks")
+    suspend fun count(): Int
 }
 
 @Dao
@@ -88,4 +97,11 @@ interface CategoryDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(category: Category): Long
+
+    @Query("SELECT id FROM categories")
+    suspend fun allIds(): List<Long>
+
+    /** Removes the given categories unless a task still uses them. */
+    @Query("DELETE FROM categories WHERE id IN (:ids) AND id NOT IN (SELECT categoryId FROM tasks WHERE categoryId IS NOT NULL)")
+    suspend fun deleteUnused(ids: List<Long>)
 }

@@ -148,6 +148,58 @@ class Repository(context: Context) {
         bumpAllTime(delta)
     }
 
+    // ---- sample data -----------------------------------------------------------------------------------------
+
+    private fun idSet(key: String): Set<Long> =
+        prefs.getString(key, null)?.split(',')?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
+
+    private val _sampleActive = MutableStateFlow(prefs.getBoolean(KEY_SAMPLE, false))
+    /** True while the invented sample tasks are in the list (so Settings offers "Clear" instead of "Load"). */
+    val sampleActive: StateFlow<Boolean> = _sampleActive
+
+    /**
+     * Fills an EMPTY task list with invented sample tasks and the bundled example study plan, remembering exactly which
+     * tasks and categories it made so [clearSample] removes only those. Returns false (and does nothing) when the list
+     * already has tasks, so sample data never mixes with real data.
+     */
+    suspend fun loadSample(today: Long): Boolean {
+        val ok = db.withTransaction {
+            if (_sampleActive.value || db.tasks().count() > 0) return@withTransaction false
+            val existingCategories = db.categories().allIds().toSet()
+            val ids = SampleData.categories.associateWith { categoryId(it) }
+            db.tasks().insertAll(SampleData.build(today, ids))
+            PlanLoader.load(appContext, db)
+            val taskIds = db.tasks().allIds()
+            val newCategories = db.categories().allIds().filter { it !in existingCategories }
+            prefs.edit().putBoolean(KEY_SAMPLE, true)
+                .putString(KEY_SAMPLE_TASKS, taskIds.joinToString(","))
+                .putString(KEY_SAMPLE_CATEGORIES, newCategories.joinToString(","))
+                .apply()
+            true
+        }
+        if (ok) {
+            val done = db.tasks().byIds(idSet(KEY_SAMPLE_TASKS).toList()).count { it.done }
+            bumpAllTime(done)
+            _sampleActive.value = true
+        }
+        return ok
+    }
+
+    /** Removes every sample task (and the categories the sample made, unless your own tasks use them). */
+    suspend fun clearSample() {
+        val taskIds = idSet(KEY_SAMPLE_TASKS).toList()
+        val categoryIds = idSet(KEY_SAMPLE_CATEGORIES).toList()
+        val done = db.withTransaction {
+            val finished = taskIds.chunked(500).sumOf { chunk -> db.tasks().byIds(chunk).count { it.done } }
+            taskIds.chunked(500).forEach { db.tasks().deleteByIds(it) }
+            categoryIds.chunked(500).forEach { db.categories().deleteUnused(it) }
+            finished
+        }
+        bumpAllTime(-done)
+        prefs.edit().remove(KEY_SAMPLE).remove(KEY_SAMPLE_TASKS).remove(KEY_SAMPLE_CATEGORIES).apply()
+        _sampleActive.value = false
+    }
+
     suspend fun plan(): StudyPlan = PlanLoader.plan(appContext)
 
     /** Adds the bundled study plan's tasks (idempotent). Returns how many were created. */
@@ -182,6 +234,9 @@ class Repository(context: Context) {
         const val KEY_ALL_TIME = "all_time_done"
         const val KEY_TASK_ORDER = "task_order"
         const val KEY_CATEGORY_ORDER = "category_order"
+        const val KEY_SAMPLE = "sample_active"
+        const val KEY_SAMPLE_TASKS = "sample_task_ids"
+        const val KEY_SAMPLE_CATEGORIES = "sample_category_ids"
 
         /** The saved same-day task order, for code that lists tasks without a Repository (reminders). */
         fun loadTaskOrder(context: Context): List<Long> = OrderCodec.decode(

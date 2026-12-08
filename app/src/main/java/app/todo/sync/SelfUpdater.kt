@@ -123,7 +123,7 @@ object SelfUpdater {
         return info.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
     }
 
-    private fun notify(context: Context, title: String, text: String, tap: PendingIntent?) {
+    internal fun notify(context: Context, title: String, text: String, tap: PendingIntent?) {
         context.getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel(CHANNEL, "App updates", NotificationManager.IMPORTANCE_HIGH))
         val n = NotificationCompat.Builder(context, CHANNEL)
