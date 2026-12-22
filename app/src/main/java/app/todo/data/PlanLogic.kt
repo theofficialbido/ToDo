@@ -102,7 +102,8 @@ fun computePlanProgress(tasks: List<Task>, plan: StudyPlan, today: Long): PlanPr
     val activities = tasks.filter { it.isPlan && !it.isMilestone }
     val weekFrom = weekStart(today)
     val weekTo = weekFrom + 6
-    val phaseIds = (plan.phases.map { it.id } + activities.mapNotNull { it.phaseId }).distinct().sorted()
+    val phaseIds = (plan.phases.map { it.id } + activities.mapNotNull { it.phaseId }).distinct()
+        .sortedWith(compareBy({ it.removePrefix("P").toIntOrNull() ?: Int.MAX_VALUE }, { it }))
 
     val phases = phaseIds.mapNotNull { id ->
         val own = activities.filter { it.phaseId == id }

@@ -20,6 +20,18 @@ import java.time.LocalDate
 
 class PlanTest {
     @Test
+    fun phasesSortByNumberNotAsText() {
+        val plan = StudyPlan(
+            title = "p", start = "2026-10-17", end = "2026-10-17", phases = emptyList(), milestones = emptyList(),
+            items = emptyList(), references = emptyMap(),
+        )
+        val tasks = listOf("P10", "P2", "P1").mapIndexed { i, p ->
+            Task(id = i + 1L, title = p, dueDay = 1, planItemId = "a$i", phaseId = p)
+        }
+        assertEquals(listOf("P1", "P2", "P10"), computePlanProgress(tasks, plan, 1).phases.map { it.id })
+    }
+
+    @Test
     fun finishedTasksTheNewPlanAlsoHasStayLinked() {
         val plan = StudyPlan(
             title = "p", start = "2026-10-17", end = "2026-10-17", phases = emptyList(),
