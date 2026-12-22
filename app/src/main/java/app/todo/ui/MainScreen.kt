@@ -492,7 +492,12 @@ private fun TaskListScreen(
             initialDay = selectedTasks.first().dueDay,
             onPick = { day ->
                 pickingDate = false
-                vm.moveToDay(selectedIds, day, dueLabel(day, today).lowercase(), showOutcome)
+                val label = when (day) {
+                    today -> "today"
+                    today + 1 -> "tomorrow"
+                    else -> LocalDate.ofEpochDay(day).format(DateTimeFormatter.ofPattern("EEE, d MMM"))
+                }
+                vm.moveToDay(selectedIds, day, label, showOutcome)
                 vm.clearSelection()
             },
             onDismiss = { pickingDate = false },
