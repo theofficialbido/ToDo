@@ -14,6 +14,7 @@ import app.todo.data.Repository
 import app.todo.data.ThemePrefs
 import app.todo.data.Themes
 import app.todo.data.computeStats
+import app.todo.data.doneDueToday
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -84,7 +85,7 @@ class TodoWidget : AppWidgetProvider() {
                 setTextColor(R.id.widget_add_task, theme.light.primary)
                 setTextViewText(
                     R.id.widget_today,
-                    if (stats.dueToday == 0) "Nothing due today" else "${stats.doneToday} of ${stats.dueToday} done",
+                    if (stats.dueToday == 0) "Nothing due today" else "${doneDueToday(tasks, today)} of ${stats.dueToday} done",
                 )
                 setTextViewText(
                     R.id.widget_sub,

@@ -2,6 +2,9 @@ package app.todo.data
 
 data class BannerStats(val dueToday: Int, val doneToday: Int, val allTimeDone: Int)
 
+/** Finished tasks among those due today: the "X of Y done" numerator, never more than Y. */
+fun doneDueToday(tasks: List<Task>, today: Long): Int = tasks.count { it.dueDay == today && it.done }
+
 /** Tasks due today (finished or not), tasks completed today (whatever their deadline), and the lifetime counter. */
 fun computeStats(tasks: List<Task>, today: Long, allTimeDone: Int): BannerStats = BannerStats(
     dueToday = tasks.count { it.dueDay == today },
