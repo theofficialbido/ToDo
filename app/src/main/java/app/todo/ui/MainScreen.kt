@@ -442,7 +442,7 @@ private fun TaskListScreen(
                 item(key = "empty-filter") { EmptyState("Nothing here", "No tasks in this category.") }
             } else if (overdue.isEmpty() && todayTasks.isEmpty() && upcoming.isEmpty()) {
                 item(key = "all-clear") {
-                    EmptyState("All clear", "No open tasks. Enjoy the free time!")
+                    EmptyState("All clear", if (later.isEmpty()) "No open tasks. Enjoy the free time!" else "Nothing due in the next 7 days.")
                 }
             }
 
