@@ -39,6 +39,15 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <!-- Reminder times follow the clock after travelling or setting it; see ClockChangeReceiver. -->
+        <receiver
+            android:name=".notify.ClockChangeReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+        </receiver>
         <!-- Task API for the Jarvis assistant; see AssistantProvider. Signature permission, checked again in call(). -->
         <provider
             android:name=".assistant.AssistantProvider"

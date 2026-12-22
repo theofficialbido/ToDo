@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -168,6 +169,15 @@ object Reminders {
         } catch (_: SecurityException) {
             // Permission was revoked between the check and the call; nothing to do.
         }
+    }
+}
+
+/** The pending runs are fixed delays, so work them out again when the clock or time zone changes. */
+class ClockChangeReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_TIMEZONE_CHANGED && intent.action != Intent.ACTION_TIME_CHANGED) return
+        Reminders.apply(context)
+        Reminders.applyEvening(context)
     }
 }
 
