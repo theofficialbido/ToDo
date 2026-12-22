@@ -48,6 +48,7 @@ class Repository(context: Context) {
         val task = db.tasks().get(id) ?: return
         val catId = if (newCategory.isNotBlank()) categoryId(newCategory) else existingCategoryId
         db.tasks().update(task.copy(title = title.trim(), dueDay = dueDay, categoryId = catId))
+        if (task.dueDay != dueDay) forgetOrder(listOf(id))
     }
 
     /** Puts a deleted task back (same id), used by the Undo action. */
@@ -92,6 +93,15 @@ class Repository(context: Context) {
         }
     }
 
+    /** A task that changes day loses its dragged place, so it arrives at the end of its new day. */
+    private fun forgetOrder(ids: Collection<Long>) {
+        val gone = ids.toSet()
+        val next = _taskOrder.value.filter { it !in gone }
+        if (next.size == _taskOrder.value.size) return
+        _taskOrder.value = next
+        prefs.edit().putString(KEY_TASK_ORDER, OrderCodec.encode(next)).apply()
+    }
+
     /** Saves the order the category chips are shown in. [ids] is the whole list in its new order. */
     fun setCategoryOrder(ids: List<Long>) {
         _categoryOrder.value = ids
@@ -124,6 +134,7 @@ class Repository(context: Context) {
     suspend fun moveToDay(ids: Collection<Long>, day: Long): List<Task> = db.withTransaction {
         val rows = ids.mapNotNull { db.tasks().get(it) }.filter { it.dueDay != day }
         db.tasks().updateAll(rows.map { it.copy(dueDay = day) })
+        forgetOrder(rows.map { it.id })
         rows
     }
 
@@ -220,6 +231,7 @@ class Repository(context: Context) {
         val moves = shiftedDates(open, weeks, today)
         val old = open.filter { moves[it.id] != it.dueDay }.associate { it.id to it.dueDay }
         db.tasks().updateAll(open.map { it.copy(dueDay = moves.getValue(it.id)) })
+        forgetOrder(old.keys)
         old
     }
 
