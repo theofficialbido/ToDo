@@ -150,7 +150,9 @@ object Reminders {
         val style = NotificationCompat.InboxStyle()
         digest.lines.forEach { style.addLine(it) }
         val contentIntent = PendingIntent.getActivity(
-            context, 0, Intent(context, MainActivity::class.java),
+            context, 0,
+            // Bring the open app forward instead of stacking a second copy on top of it.
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(context, channelId)
