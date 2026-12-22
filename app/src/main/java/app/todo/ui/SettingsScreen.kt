@@ -85,6 +85,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -145,7 +146,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
     val eveningHour by vm.eveningHour.collectAsState()
     val sync by vm.sync.collectAsState()
     val syncing by vm.syncing.collectAsState()
-    var sheet by remember { mutableStateOf<SettingsSheet?>(null) }
+    var sheet by rememberSaveable { mutableStateOf<SettingsSheet?>(null) }
 
     val blocked = { scope.launch { snackbar.showSnackbar("Notifications are blocked for this app in Android settings.") }; Unit }
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -695,8 +696,9 @@ internal fun syncStatusText(lastStatus: String, lastSyncMillis: Long, syncing: B
 /** Where to find BaseCamp: automatically on the Wi-Fi, a (backup) address and port, and the code; then save and test. */
 @Composable
 private fun ConnectionSheet(vm: MainViewModel, s: SyncSettings, syncing: Boolean, onDismiss: () -> Unit) {
-    var host by remember(s.host) { mutableStateOf(s.host) }
-    var port by remember(s.port) { mutableStateOf(s.port.toString()) }
+    var host by rememberSaveable(s.host) { mutableStateOf(s.host) }
+    var port by rememberSaveable(s.port) { mutableStateOf(s.port.toString()) }
+    // not saveable on purpose: the pairing code stays out of saved instance state
     var code by remember(s.code) { mutableStateOf(s.code) }
     val portNumber = port.toIntOrNull()?.takeIf { it in 1..65535 }
     val valid = code.isNotBlank() && portNumber != null && (host.isNotBlank() || s.autoDiscover)
