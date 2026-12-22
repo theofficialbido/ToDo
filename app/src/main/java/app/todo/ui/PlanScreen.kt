@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -83,11 +84,13 @@ fun PlanScreen(vm: MainViewModel, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var showShift by remember { mutableStateOf(false) }
 
+    val listState = rememberLazyListState()
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()),
             contentPadding = PaddingValues(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -138,6 +141,7 @@ fun PlanScreen(vm: MainViewModel, onBack: () -> Unit) {
                 )
             }
         }
+        StatusBarScrim(listState.canScrollBackward)
     }
 
     val p = progress

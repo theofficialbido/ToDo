@@ -154,6 +154,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
         if (granted) vm.setEvening(true, eveningHour) else blocked()
     }
 
+    val scroll = rememberScrollState()
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbar) },
@@ -162,7 +163,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
             Modifier
                 .padding(bottom = pad.calculateBottomPadding())
                 .imePadding()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(scroll),
         ) {
             GradientHeader(title = "Settings", subtitle = "${themeSummary(theme)} · ToDo ${installed.second}", onBack = onBack)
 
@@ -256,6 +257,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                 }
             }
         }
+        StatusBarScrim(scroll.canScrollBackward)
     }
 
     when (sheet) {

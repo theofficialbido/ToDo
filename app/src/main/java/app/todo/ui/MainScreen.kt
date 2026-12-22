@@ -469,6 +469,7 @@ private fun TaskListScreen(
                 }
             }
         }
+        StatusBarScrim(listState.canScrollBackward, Modifier.align(Alignment.TopCenter))
         }
     }
 
