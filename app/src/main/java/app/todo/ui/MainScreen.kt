@@ -9,12 +9,15 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.SwipeToDismissBoxDefaults
+import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import app.todo.notify.ReminderPrefs
 import app.todo.notify.Reminders
 import app.todo.sync.UpdateCheck
@@ -89,7 +92,6 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -862,7 +864,14 @@ private fun TaskRow(
     val selected = task.id in env.selected
     val swipeOn = !env.selecting && !env.reorderMode && env.drag.dragging == null
 
-    val dismissState = rememberSwipeToDismissBoxState(
+    // Plain remember, not the saveable rememberSwipeToDismissBoxState: the list would restore the swiped-away state
+    // when Undo brings the row back under the same key.
+    val density = LocalDensity.current
+    val threshold = SwipeToDismissBoxDefaults.positionalThreshold
+    val dismissState = remember(density) { SwipeToDismissBoxState(
+        initialValue = SwipeToDismissBoxValue.Settled,
+        density = density,
+        positionalThreshold = threshold,
         confirmValueChange = {
             when (it) {
                 // Swipe left completes, swipe right deletes: the same directions as the Budget app (the user's choice).
@@ -872,7 +881,7 @@ private fun TaskRow(
                 else -> false
             }
         },
-    )
+    ) }
     val select = {
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         env.onSelect(task.id)
