@@ -838,6 +838,14 @@ internal fun dueLabel(dueDay: Long, today: Long): String {
     }
 }
 
+/** What a finished task says instead of its deadline. */
+private fun finishedLabel(completedDay: Long?, today: Long): String = when {
+    completedDay == null -> "Completed"
+    completedDay == today -> "Finished today"
+    completedDay == today - 1 -> "Finished yesterday"
+    else -> "Finished " + LocalDate.ofEpochDay(completedDay).format(DateTimeFormatter.ofPattern("EEE, d MMM"))
+}
+
 private val SwipeDoneGreen = Color(0xFF2E9E6B)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -972,7 +980,7 @@ private fun TaskRow(
                         color = if (task.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                     )
                     val extras = buildList {
-                        add(dueLabel(task.dueDay, today))
+                        add(if (task.done) finishedLabel(task.completedDay, today) else dueLabel(task.dueDay, today))
                         if (task.isPlan && (task.plannedMinutes ?: 0) > 0) add(formatMinutes(task.plannedMinutes!!))
                         task.refList.takeIf { it.isNotEmpty() }?.let { add(it.joinToString(" ")) }
                     }
