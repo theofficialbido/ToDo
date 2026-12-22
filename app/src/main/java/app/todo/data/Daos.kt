@@ -61,12 +61,15 @@ interface TaskDao {
     @Query("DELETE FROM tasks WHERE planItemId IS NOT NULL AND done = 0")
     suspend fun deleteOpenPlanTasks(): Int
 
-    /** Finished plan tasks stay as ordinary completed tasks once their plan is replaced. */
+    @Query("SELECT * FROM tasks WHERE planItemId IS NOT NULL AND done = 1")
+    suspend fun donePlanTasks(): List<Task>
+
+    /** Finished plan tasks the new plan no longer has stay as ordinary completed tasks. */
     @Query(
         "UPDATE tasks SET planItemId = NULL, kind = NULL, plannedMinutes = NULL, refs = NULL, " +
-            "weekNo = NULL, phaseId = NULL WHERE planItemId IS NOT NULL"
+            "weekNo = NULL, phaseId = NULL WHERE id IN (:ids)"
     )
-    suspend fun detachPlanTasks(): Int
+    suspend fun detachPlanTasks(ids: List<Long>)
 
     @Query("SELECT COUNT(*) FROM tasks WHERE planItemId IS NOT NULL AND done = 0")
     suspend fun countOpenPlan(): Int
