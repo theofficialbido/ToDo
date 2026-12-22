@@ -110,6 +110,7 @@ import app.todo.data.ThemeChoice
 import app.todo.data.ThemeMode
 import app.todo.data.ThemeSpec
 import app.todo.data.Themes
+import app.todo.notify.Reminders
 import app.todo.sync.SyncSettings
 import app.todo.sync.UpdateCheck
 import app.todo.sync.UpdateSource
@@ -264,11 +265,15 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
         SettingsSheet.CUSTOM_THEME -> CustomThemeSheet(vm, theme, onDismiss = { sheet = null })
         SettingsSheet.MORNING_TIME -> ReminderTimeDialog(
             "Morning reminder", MorningHours, reminderHour,
-            onPick = { vm.setReminder(reminderOn, it) }, onTest = { vm.sendTestReminder() }, onDismiss = { sheet = null },
+            onPick = { vm.setReminder(reminderOn, it) },
+            onTest = { if (Reminders.canNotify(ctx)) vm.sendTestReminder() else { sheet = null; blocked() } },
+            onDismiss = { sheet = null },
         )
         SettingsSheet.EVENING_TIME -> ReminderTimeDialog(
             "Evening summary", EveningHours, eveningHour,
-            onPick = { vm.setEvening(eveningOn, it) }, onTest = { vm.sendTestEvening() }, onDismiss = { sheet = null },
+            onPick = { vm.setEvening(eveningOn, it) },
+            onTest = { if (Reminders.canNotify(ctx)) vm.sendTestEvening() else { sheet = null; blocked() } },
+            onDismiss = { sheet = null },
         )
         SettingsSheet.CONNECTION -> ConnectionSheet(vm, sync, syncing, onDismiss = { sheet = null })
         null -> {}
