@@ -534,6 +534,20 @@ private fun TasksCard(vm: MainViewModel, onBack: () -> Unit) {
         RowDivider()
         val sampleActive by vm.sampleActive.collectAsState()
         val hasTasks by vm.hasTasks.collectAsState()
+        var confirmClear by rememberSaveable { mutableStateOf(false) }
+        if (confirmClear) {
+            AlertDialog(
+                onDismissRequest = { confirmClear = false },
+                title = { Text("Clear sample data?") },
+                text = { Text("Removes the invented tasks and categories, including any you edited or ticked off. Your own tasks stay.") },
+                confirmButton = {
+                    TextButton(onClick = { confirmClear = false; vm.clearSampleData() }) {
+                        Text("Clear", color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
+            )
+        }
         NavRow(
             if (sampleActive) Icons.Rounded.Delete else Icons.Rounded.AutoAwesome,
             if (sampleActive) "Clear sample data" else "Load sample data",
@@ -543,7 +557,7 @@ private fun TasksCard(vm: MainViewModel, onBack: () -> Unit) {
                 else -> "Fills the list with invented tasks and the example plan, to look around"
             },
             chevron = false,
-            onClick = { if (sampleActive) vm.clearSampleData() else if (!hasTasks) vm.loadSampleData() },
+            onClick = { if (sampleActive) confirmClear = true else if (!hasTasks) vm.loadSampleData() },
         )
     }
 }
