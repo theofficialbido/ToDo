@@ -182,6 +182,7 @@ private fun TaskListScreen(
     val sync by vm.sync.collectAsState()
     val syncing by vm.syncing.collectAsState()
     val selection by vm.selection.collectAsState()
+    val hasTasks by vm.hasTasks.collectAsState()
 
     var viewing by rememberSaveable { mutableStateOf<Long?>(null) }
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -443,7 +444,8 @@ private fun TaskListScreen(
             }
 
             if (nothingAtAll) {
-                item(key = "empty") {
+                // hasTasks starts as true, so nothing flashes while the database is still being read
+                if (!hasTasks) item(key = "empty") {
                     EmptyState(
                         "Nothing to do yet", "Tap \"New task\" to add your first one.",
                         actionLabel = "Try with sample data", onAction = { vm.loadSampleData() },
