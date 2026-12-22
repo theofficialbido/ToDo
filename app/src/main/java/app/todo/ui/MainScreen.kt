@@ -290,6 +290,7 @@ private fun TaskListScreen(
         )
     }
 
+    val bad = badColor()
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbar) },
@@ -446,7 +447,7 @@ private fun TaskListScreen(
                 }
             }
 
-            taskSection("Overdue", overdue, today, Overdue, env)
+            taskSection("Overdue", overdue, today, bad, env)
             taskSection("Today", todayTasks, today, null, env)
             taskSection("Upcoming", upcoming, today, null, env)
 
@@ -987,7 +988,7 @@ private fun TaskRow(
                     Text(
                         extras.joinToString("  ·  "),
                         fontSize = 12.sp,
-                        color = if (overdue && !task.done) Overdue else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (overdue && !task.done) badColor() else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 item.categoryName?.let {

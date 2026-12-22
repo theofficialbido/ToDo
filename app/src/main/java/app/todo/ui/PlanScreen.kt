@@ -59,8 +59,6 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-private val Good = Color(0xFF2E9E6B)
-private val Warn = Color(0xFFD64545)
 private val DayFmt = DateTimeFormatter.ofPattern("EEE d MMM yyyy")
 private val ShortFmt = DateTimeFormatter.ofPattern("d MMM")
 
@@ -244,7 +242,7 @@ private fun StatusCard(p: PlanProgress, onBehind: () -> Unit) {
         Column(Modifier.padding(16.dp)) {
             Text(
                 if (behind) "Behind: ${p.overdueTasks} overdue task${if (p.overdueTasks == 1) "" else "s"}" else "On track",
-                color = if (behind) Warn else Good,
+                color = if (behind) badColor() else goodColor(),
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp,
             )
@@ -312,7 +310,7 @@ private fun PhaseCard(ph: PhaseProgress, today: Long) {
                 Text(
                     status,
                     fontSize = 12.sp,
-                    color = if (ph.finished) Good else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (ph.finished) goodColor() else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (ph.start != null && ph.end != null) {
@@ -324,7 +322,7 @@ private fun PhaseCard(ph: PhaseProgress, today: Long) {
                     modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
                 )
             }
-            Bar(ph.fraction, if (ph.finished) Good else MaterialTheme.colorScheme.primary)
+            Bar(ph.fraction, if (ph.finished) goodColor() else MaterialTheme.colorScheme.primary)
         }
     }
 }
@@ -341,11 +339,11 @@ private fun MilestoneRow(m: MilestoneState, today: Long) {
             Icon(
                 if (m.done) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
                 contentDescription = if (m.done) "Done" else "Not done",
-                tint = if (m.done) Good else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (m.done) goodColor() else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(end = 12.dp),
             )
             Column(Modifier.weight(1f)) {
-                Text("${m.id}  ·  ${day(m.due)}", fontWeight = FontWeight.SemiBold, color = if (overdue) Warn else MaterialTheme.colorScheme.onSurface)
+                Text("${m.id}  ·  ${day(m.due)}", fontWeight = FontWeight.SemiBold, color = if (overdue) badColor() else MaterialTheme.colorScheme.onSurface)
                 Text(m.doneWhen, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

@@ -48,7 +48,6 @@ import app.todo.data.linkUrl
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-private val Overdue = Color(0xFFD64545)
 private val FullDate = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy")
 
 /** A link to show, with what in the plan points at it (e.g. "R01, R02 · Command line basics"). */
@@ -126,14 +125,14 @@ fun TaskDetailSheet(
                 Text(
                     "Due ${LocalDate.ofEpochDay(task.dueDay).format(FullDate)}",
                     fontWeight = FontWeight.SemiBold,
-                    color = if (overdue) Overdue else MaterialTheme.colorScheme.onSurface,
+                    color = if (overdue) badColor() else MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     if (task.done && task.completedDay != null) {
                         "Finished ${LocalDate.ofEpochDay(task.completedDay).format(FullDate)}"
                     } else dueLabel(task.dueDay, today),
                     fontSize = 13.sp,
-                    color = if (overdue) Overdue else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (overdue) badColor() else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
