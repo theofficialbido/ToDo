@@ -143,6 +143,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _eveningHour = MutableStateFlow(ReminderPrefs.eveningHour(app))
     val eveningHour: StateFlow<Int> = _eveningHour
 
+    val planOfferHidden: StateFlow<Boolean> = repo.planOfferHidden
+    fun hidePlanOffer() = repo.hidePlanOffer()
+
     // ---- importing a plan from a PDF -------------------------------------------------------------------------
 
     /** True while the bundled example plan is in use (no PDF has been imported). */

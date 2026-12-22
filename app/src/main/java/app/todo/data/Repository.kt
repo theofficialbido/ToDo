@@ -213,6 +213,15 @@ class Repository(context: Context) {
         _sampleActive.value = false
     }
 
+    private val _planOfferHidden = MutableStateFlow(prefs.getBoolean(KEY_PLAN_OFFER_HIDDEN, false))
+    /** True once "Not now" was tapped on the list's study plan card. */
+    val planOfferHidden: StateFlow<Boolean> = _planOfferHidden
+
+    fun hidePlanOffer() {
+        _planOfferHidden.value = true
+        prefs.edit().putBoolean(KEY_PLAN_OFFER_HIDDEN, true).apply()
+    }
+
     suspend fun plan(): StudyPlan = PlanLoader.plan(appContext)
 
     /** Adds the bundled study plan's tasks (idempotent). Returns how many were created. */
@@ -248,6 +257,7 @@ class Repository(context: Context) {
         const val KEY_ALL_TIME = "all_time_done"
         const val KEY_TASK_ORDER = "task_order"
         const val KEY_CATEGORY_ORDER = "category_order"
+        const val KEY_PLAN_OFFER_HIDDEN = "plan_offer_hidden"
         const val KEY_SAMPLE = "sample_active"
         const val KEY_SAMPLE_TASKS = "sample_task_ids"
         const val KEY_SAMPLE_CATEGORIES = "sample_category_ids"

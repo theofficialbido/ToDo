@@ -6,6 +6,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
@@ -183,6 +185,7 @@ private fun TaskListScreen(
     val syncing by vm.syncing.collectAsState()
     val selection by vm.selection.collectAsState()
     val hasTasks by vm.hasTasks.collectAsState()
+    val planOfferHidden by vm.planOfferHidden.collectAsState()
 
     var viewing by rememberSaveable { mutableStateOf<Long?>(null) }
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -376,7 +379,7 @@ private fun TaskListScreen(
                 }
             }
 
-            if (planLoaded == false && plan != null) {
+            if (planLoaded == false && plan != null && !planOfferHidden) {
                 item(key = "plan-card") {
                     PlanOfferCard(
                         title = plan!!.title,
@@ -384,6 +387,7 @@ private fun TaskListScreen(
                         isExample = isExample,
                         loading = loading,
                         onImport = pickPdf,
+                        onNotNow = vm::hidePlanOffer,
                         onLoad = {
                             vm.loadPlan { added ->
                                 scope.launch {
@@ -802,6 +806,7 @@ private fun CollapsibleHeader(title: String, expanded: Boolean, onToggle: () -> 
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlanOfferCard(
     title: String,
@@ -810,6 +815,7 @@ private fun PlanOfferCard(
     loading: Boolean,
     onImport: () -> Unit,
     onLoad: () -> Unit,
+    onNotNow: () -> Unit,
 ) {
     Card(
         shape = RoundedCornerShape(20.dp),
@@ -834,11 +840,12 @@ private fun PlanOfferCard(
                 fontSize = 13.sp,
                 modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onLoad, enabled = !loading) {
                     Text(if (loading) "Loading..." else if (isExample) "Load example" else "Load study plan")
                 }
                 OutlinedButton(onClick = onImport, enabled = !loading) { Text("Import my PDF") }
+                TextButton(onClick = onNotNow, enabled = !loading) { Text("Not now") }
             }
         }
     }
