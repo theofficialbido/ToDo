@@ -856,6 +856,9 @@ private fun TaskRow(
     val task = item.task
     val latest by rememberUpdatedState(task)
     val latestEnv by rememberUpdatedState(env)
+    // Read by the reorder gesture, which must not restart when a swap changes the list under the finger.
+    val latestSection by rememberUpdatedState(section)
+    val latestItems by rememberUpdatedState(sectionItems)
     val selected = task.id in env.selected
     val swipeOn = !env.selecting && !env.reorderMode && env.drag.dragging == null
 
@@ -921,12 +924,12 @@ private fun TaskRow(
                 )
                 .then(
                     if (env.reorderMode && reorderable) {
-                        Modifier.pointerInput(task.id, sectionItems) {
+                        Modifier.pointerInput(task.id) {
                             detectDragGesturesAfterLongPress(
-                                onDragStart = { env.drag.start(section, sectionItems, task.id) },
-                                onDrag = { change, amount -> change.consume(); env.drag.drag(amount.y) },
-                                onDragEnd = { env.drag.end() },
-                                onDragCancel = { env.drag.end() },
+                                onDragStart = { latestEnv.drag.start(latestSection, latestItems, task.id) },
+                                onDrag = { change, amount -> change.consume(); latestEnv.drag.drag(amount.y) },
+                                onDragEnd = { latestEnv.drag.end() },
+                                onDragCancel = { latestEnv.drag.end() },
                             )
                         }
                     } else Modifier,
