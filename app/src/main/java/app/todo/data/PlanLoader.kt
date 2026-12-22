@@ -53,14 +53,20 @@ object PlanLoader {
     suspend fun replaceWith(context: Context, db: AppDatabase, plan: StudyPlan): ReplaceOutcome =
         withContext(Dispatchers.IO) {
             val target = importedFile(context)
+            val old = plan(context)
             val tmp = File(target.parentFile, "$IMPORTED.tmp")
             tmp.writeText(plan.toJson(), Charsets.UTF_8)
             try {
                 val outcome = db.withTransaction {
+                    // the old phases' categories, to drop the ones the swap leaves empty (nothing else deletes them)
+                    val phaseCategories = db.tasks().openPlanTasks().mapNotNull { it.phaseId }.distinct()
+                        .mapNotNull { db.categories().findByName(old.categoryName(it))?.id }
                     val removed = db.tasks().deleteOpenPlanTasks()
                     val finished = db.tasks().donePlanTasks()
                     planTasksToDetach(finished, plan).chunked(500).forEach { db.tasks().detachPlanTasks(it) }
-                    ReplaceOutcome(insertMissing(db, plan), removed, finished.size)
+                    val added = insertMissing(db, plan)
+                    db.categories().deleteUnused(phaseCategories)
+                    ReplaceOutcome(added, removed, finished.size)
                 }
                 Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
                 cached = plan
