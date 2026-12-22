@@ -792,7 +792,7 @@ private fun ReminderTimeDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column(Modifier.selectableGroup()) {
+            Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
                 hours.forEach { h ->
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp)
