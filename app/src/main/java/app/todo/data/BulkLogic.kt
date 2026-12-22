@@ -10,7 +10,7 @@ fun bulkSummary(tasks: List<Task>): BulkSummary = BulkSummary(
     plan = tasks.count { it.isPlan },
 )
 
-private fun tasksWord(n: Int) = if (n == 1) "1 task" else "$n tasks"
+fun tasksWord(n: Int) = if (n == 1) "1 task" else "$n tasks"
 
 /** "Delete 5 tasks?" and what is in them, so a big selection is never deleted blind. */
 fun BulkSummary.deleteTitle(): String = "Delete ${tasksWord(total)}?"

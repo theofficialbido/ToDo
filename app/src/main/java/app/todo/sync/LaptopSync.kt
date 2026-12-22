@@ -15,6 +15,7 @@ import androidx.work.WorkerParameters
 import app.todo.data.AppDatabase
 import app.todo.data.PlanLoader
 import app.todo.data.TaskItem
+import app.todo.data.tasksWord
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -288,7 +289,7 @@ object LaptopSync {
             PushResult.Failed("Sync failed: ${e.message ?: e.javaClass.simpleName}")
         }
         when (result) {
-            is PushResult.Ok -> SyncPrefs.saveResult(context, true, "Synced ${result.tasks} tasks")
+            is PushResult.Ok -> SyncPrefs.saveResult(context, true, "Synced ${tasksWord(result.tasks)}")
             is PushResult.Failed -> SyncPrefs.saveResult(context, false, result.message)
         }
         result
