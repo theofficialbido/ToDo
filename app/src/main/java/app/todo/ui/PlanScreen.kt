@@ -56,6 +56,7 @@ import app.todo.data.MilestoneState
 import app.todo.data.PhaseProgress
 import app.todo.data.PlanProgress
 import app.todo.data.formatMinutes
+import app.todo.data.tasksWord
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -112,7 +113,7 @@ fun PlanScreen(vm: MainViewModel, onBack: () -> Unit) {
                                 onClick = {
                                     vm.loadPlan { added ->
                                         scope.launch {
-                                            snackbar.showSnackbar(if (added >= 0) "Study plan loaded: $added tasks" else "Could not load the plan")
+                                            snackbar.showSnackbar(if (added >= 0) "Study plan loaded: ${tasksWord(added)}" else "Could not load the plan")
                                         }
                                     }
                                 },
@@ -155,8 +156,12 @@ fun PlanScreen(vm: MainViewModel, onBack: () -> Unit) {
                 vm.shiftPlan(weeks) { result ->
                     scope.launch {
                         snackbar.currentSnackbarData?.dismiss()
+                        if (result.moved == 0) {
+                            snackbar.showSnackbar("No unfinished plan tasks to move")
+                            return@launch
+                        }
                         val r = snackbar.showSnackbar(
-                            "Moved ${result.moved} tasks by $weeks week${if (weeks == 1) "" else "s"}",
+                            "Moved ${tasksWord(result.moved)} by $weeks week${if (weeks == 1) "" else "s"}",
                             actionLabel = "Undo",
                             duration = SnackbarDuration.Long,
                         )

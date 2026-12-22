@@ -19,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import app.todo.data.tasksWord
 import app.todo.notify.ReminderPrefs
 import app.todo.notify.Reminders
 import app.todo.sync.UpdateCheck
@@ -386,7 +387,7 @@ private fun TaskListScreen(
                             vm.loadPlan { added ->
                                 scope.launch {
                                     snackbar.showSnackbar(
-                                        if (added >= 0) "Study plan loaded: $added tasks" else "Could not load the study plan",
+                                        if (added >= 0) "Study plan loaded: ${tasksWord(added)}" else "Could not load the study plan",
                                     )
                                 }
                             }
