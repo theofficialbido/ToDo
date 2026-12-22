@@ -403,12 +403,16 @@ private fun TaskListScreen(
                         modifier = Modifier.padding(top = 4.dp),
                     ) {
                         item {
-                            FilterChip(selected = activeFilter == null, onClick = { filter = null }, label = { Text("All") })
+                            FilterChip(
+                                selected = activeFilter == null,
+                                onClick = { filter = null; vm.clearSelection() },
+                                label = { Text("All") },
+                            )
                         }
                         items(categories, key = { it.id }) { c ->
                             FilterChip(
                                 selected = activeFilter == c.name,
-                                onClick = { filter = if (activeFilter == c.name) null else c.name },
+                                onClick = { filter = if (activeFilter == c.name) null else c.name; vm.clearSelection() },
                                 label = { Text(c.name) },
                             )
                         }
