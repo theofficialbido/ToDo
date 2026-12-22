@@ -16,6 +16,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import app.todo.notify.ReminderPrefs
@@ -138,16 +139,20 @@ fun MainScreen(vm: MainViewModel, openRequest: String?, onHandled: () -> Unit) {
         if (openRequest != null) onHandled()
     }
     BackHandler(enabled = screen != Screen.TASKS) { screen = Screen.TASKS }
-    when (screen) {
-        Screen.TASKS -> TaskListScreen(
-            vm,
-            onOpenPlan = { screen = Screen.PLAN },
-            onOpenSettings = { screen = Screen.SETTINGS },
-            showAdd = newTask,
-            onShowAdd = { newTask = it },
-        )
-        Screen.PLAN -> PlanScreen(vm, onBack = { screen = Screen.TASKS })
-        Screen.SETTINGS -> SettingsScreen(vm, onBack = { screen = Screen.TASKS })
+    // Keeps each screen's own state (filter, open sections, scroll) while another one is showing.
+    val screens = rememberSaveableStateHolder()
+    screens.SaveableStateProvider(screen) {
+        when (screen) {
+            Screen.TASKS -> TaskListScreen(
+                vm,
+                onOpenPlan = { screen = Screen.PLAN },
+                onOpenSettings = { screen = Screen.SETTINGS },
+                showAdd = newTask,
+                onShowAdd = { newTask = it },
+            )
+            Screen.PLAN -> PlanScreen(vm, onBack = { screen = Screen.TASKS })
+            Screen.SETTINGS -> SettingsScreen(vm, onBack = { screen = Screen.TASKS })
+        }
     }
     PlanImportDialogs(vm)
 }
