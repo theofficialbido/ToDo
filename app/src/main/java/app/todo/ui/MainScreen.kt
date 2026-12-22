@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import app.todo.data.COMPLETED_SHOWN
 import app.todo.data.tasksWord
 import app.todo.notify.ReminderPrefs
 import app.todo.notify.Reminders
@@ -478,7 +479,8 @@ private fun TaskListScreen(
 
             if (completed.isNotEmpty()) {
                 item(key = "h-Completed") {
-                    CollapsibleHeader("Completed (${completed.size})", showCompleted) { showCompleted = !showCompleted }
+                    val count = if (groups.completed.size >= COMPLETED_SHOWN) "latest ${completed.size}" else "${completed.size}"
+                    CollapsibleHeader("Completed ($count)", showCompleted) { showCompleted = !showCompleted }
                 }
                 if (showCompleted) {
                     taskRows("Completed", completed, today, false, env)

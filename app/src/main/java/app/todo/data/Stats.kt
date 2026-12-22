@@ -12,6 +12,9 @@ fun computeStats(tasks: List<Task>, today: Long, allTimeDone: Int): BannerStats 
     allTimeDone = allTimeDone,
 )
 
+/** How many finished tasks the list keeps, newest first. */
+const val COMPLETED_SHOWN = 50
+
 data class TaskGroups(
     val overdue: List<TaskItem>,
     val today: List<TaskItem>,
@@ -36,6 +39,6 @@ fun groupTasks(items: List<TaskItem>, today: Long): TaskGroups {
         later = future.filter { it.isLater() },
         completed = items.filter { it.task.done }
             .sortedByDescending { it.task.completedDay ?: 0L }
-            .take(50),
+            .take(COMPLETED_SHOWN),
     )
 }
