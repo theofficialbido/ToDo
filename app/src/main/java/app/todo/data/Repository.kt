@@ -1,6 +1,7 @@
 package app.todo.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,7 +27,8 @@ class Repository(context: Context) {
         combine(categories, _categoryOrder) { list, order -> CategoryOrder.ordered(list, order) }
 
     // The all-time counter lives outside the tasks table so deleting a finished task never lowers it.
-    private val _allTimeDone = MutableStateFlow(prefs.getInt(KEY_ALL_TIME, 0))
+    // One per process: the screen and the assistant provider each hold a Repository, and both change this number.
+    private val _allTimeDone = sharedAllTime(prefs)
     val allTimeDone: StateFlow<Int> = _allTimeDone
 
     /** Returns the id of the category with this name, creating it if it is new (case-insensitive match). */
@@ -57,9 +59,7 @@ class Repository(context: Context) {
         val task = db.tasks().get(id) ?: return
         if (task.done == done) return
         db.tasks().update(task.copy(done = done, completedDay = if (done) today else null))
-        val next = (_allTimeDone.value + if (done) 1 else -1).coerceAtLeast(0)
-        _allTimeDone.value = next
-        prefs.edit().putInt(KEY_ALL_TIME, next).apply()
+        bumpAllTime(if (done) 1 else -1)
     }
 
     suspend fun delete(id: Long) = db.tasks().delete(id)
@@ -68,9 +68,11 @@ class Repository(context: Context) {
 
     private fun bumpAllTime(delta: Int) {
         if (delta == 0) return
-        val next = (_allTimeDone.value + delta).coerceAtLeast(0)
-        _allTimeDone.value = next
-        prefs.edit().putInt(KEY_ALL_TIME, next).apply()
+        synchronized(_allTimeDone) {
+            val next = (_allTimeDone.value + delta).coerceAtLeast(0)
+            _allTimeDone.value = next
+            prefs.edit().putInt(KEY_ALL_TIME, next).apply()
+        }
     }
 
     /**
@@ -237,6 +239,12 @@ class Repository(context: Context) {
         const val KEY_SAMPLE = "sample_active"
         const val KEY_SAMPLE_TASKS = "sample_task_ids"
         const val KEY_SAMPLE_CATEGORIES = "sample_category_ids"
+
+        private var allTimeFlow: MutableStateFlow<Int>? = null
+
+        @Synchronized
+        private fun sharedAllTime(prefs: SharedPreferences): MutableStateFlow<Int> =
+            allTimeFlow ?: MutableStateFlow(prefs.getInt(KEY_ALL_TIME, 0)).also { allTimeFlow = it }
 
         /** The saved same-day task order, for code that lists tasks without a Repository (reminders). */
         fun loadTaskOrder(context: Context): List<Long> = OrderCodec.decode(
