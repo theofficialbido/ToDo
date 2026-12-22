@@ -292,15 +292,15 @@ object ApkVerifier {
         val archive = pm.getPackageArchiveInfo(file.path, flags) ?: return "The downloaded file is not a valid app."
         if (archive.packageName != context.packageName) return "The downloaded file is a different app, so it was not installed."
         val installed = pm.getPackageInfo(context.packageName, flags)
-        val a = signers(archive, modern)
-        val b = signers(installed, modern)
+        val a = signers(archive)
+        val b = signers(installed)
         if (a.isEmpty() || a != b) return "The downloaded update is not signed with the same key as this app, so it was not installed."
         return null
     }
 
     @Suppress("DEPRECATION")
-    private fun signers(info: android.content.pm.PackageInfo, modern: Boolean): Set<String> {
-        val sigs = if (modern) info.signingInfo?.apkContentsSigners
+    private fun signers(info: android.content.pm.PackageInfo): Set<String> {
+        val sigs = if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners
         else info.signatures
         return sigs?.map { it.toCharsString() }?.toSet() ?: emptySet()
     }
