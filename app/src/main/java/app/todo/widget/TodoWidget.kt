@@ -65,7 +65,9 @@ class TodoWidget : AppWidgetProvider() {
         private fun open(context: Context, what: String?, code: Int): PendingIntent {
             val intent = Intent(context, MainActivity::class.java)
                 .setAction("open-${what ?: "app"}")
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                )
             what?.let { intent.putExtra(MainActivity.EXTRA_OPEN, it) }
             return PendingIntent.getActivity(context, code, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         }
