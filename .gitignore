@@ -9,3 +9,6 @@ signing.env
 *.jks
 *.keystore
 .idea/
+.env
+*.env
+keystore.properties
