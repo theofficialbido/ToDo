@@ -998,6 +998,8 @@ private fun TaskRow(
                             env.onToggle(task.id, it)
                         },
                         colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.secondary),
+                        // on its own a screen reader would only say "checkbox"
+                        modifier = Modifier.semantics { contentDescription = "Done: ${task.title}" },
                     )
                 }
                 Column(Modifier.weight(1f)) {
