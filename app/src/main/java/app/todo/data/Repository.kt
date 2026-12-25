@@ -57,10 +57,8 @@ class Repository(context: Context) {
     }
 
     suspend fun setDone(id: Long, done: Boolean, today: Long) {
-        val task = db.tasks().get(id) ?: return
-        if (task.done == done) return
-        db.tasks().update(task.copy(done = done, completedDay = if (done) today else null))
-        bumpAllTime(if (done) 1 else -1)
+        val changed = db.tasks().setDoneIfChanged(id, done, if (done) today else null)
+        if (changed == 1) bumpAllTime(if (done) 1 else -1)
     }
 
     suspend fun delete(id: Long) = db.tasks().delete(id)

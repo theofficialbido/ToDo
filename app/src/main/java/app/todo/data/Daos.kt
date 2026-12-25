@@ -7,8 +7,15 @@ import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
+/** One statement, so two callers ticking the same task at once count it once: only the one that changes it gets 1. */
+internal const val SET_DONE_IF_CHANGED =
+    "UPDATE tasks SET done = :done, completedDay = :completedDay WHERE id = :id AND done != :done"
+
 @Dao
 interface TaskDao {
+    @Query(SET_DONE_IF_CHANGED)
+    suspend fun setDoneIfChanged(id: Long, done: Boolean, completedDay: Long?): Int
+
     @Query(
         "SELECT t.*, c.name AS categoryName FROM tasks t " +
             "LEFT JOIN categories c ON c.id = t.categoryId ORDER BY t.dueDay, t.id"
