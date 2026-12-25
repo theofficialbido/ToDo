@@ -101,8 +101,22 @@ class Repository(context: Context) {
         val gone = ids.toSet()
         val next = _taskOrder.value.filter { it !in gone }
         if (next.size == _taskOrder.value.size) return
-        _taskOrder.value = next
-        prefs.edit().putString(KEY_TASK_ORDER, OrderCodec.encode(next)).apply()
+        orderBeforeMove = _taskOrder.value
+        saveTaskOrder(next)
+    }
+
+    /** The order before the last move took places away, so that Undo can give them back. */
+    private var orderBeforeMove: List<Long> = emptyList()
+
+    /** [ids] are going back to their old day: give them their old places again. */
+    private fun recallOrder(ids: Set<Long>) {
+        val next = TaskOrder.reinsert(_taskOrder.value, orderBeforeMove, ids)
+        if (next != _taskOrder.value) saveTaskOrder(next)
+    }
+
+    private fun saveTaskOrder(order: List<Long>) {
+        _taskOrder.value = order
+        prefs.edit().putString(KEY_TASK_ORDER, OrderCodec.encode(order)).apply()
     }
 
     /** Saves the order the category chips are shown in. [ids] is the whole list in its new order. */
@@ -155,10 +169,14 @@ class Repository(context: Context) {
     suspend fun restoreAll(rows: List<Task>) {
         val delta = db.withTransaction {
             var d = 0
+            val movedBack = HashSet<Long>()
             for (row in rows) {
-                d += counterDelta(db.tasks().get(row.id), row)
+                val current = db.tasks().get(row.id)
+                if (current != null && current.dueDay != row.dueDay) movedBack += row.id
+                d += counterDelta(current, row)
                 db.tasks().restore(row)
             }
+            recallOrder(movedBack)
             d
         }
         bumpAllTime(delta)
@@ -253,6 +271,7 @@ class Repository(context: Context) {
                 val t = db.tasks().get(id) ?: continue
                 db.tasks().update(t.copy(dueDay = day))
             }
+            recallOrder(old.keys)
         }
     }
 
