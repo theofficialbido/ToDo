@@ -63,6 +63,9 @@ android {
 
 kotlin { jvmToolchain(17) }
 
+// Room writes each database version's schema to app/schemas; commit the new file when the version goes up.
+ksp { arg("room.schemaLocation", "$projectDir/schemas") }
+
 /**
  * Optional BaseCamp integration: builds the APK and publishes it, with a version.json, to
  * %LOCALAPPDATA%/BaseCamp/update/todo, where the BaseCamp companion serves it as an update for the phone.
