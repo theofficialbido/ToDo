@@ -1,5 +1,6 @@
 package app.todo
 
+import org.junit.Assert.assertThrows
 import app.todo.data.PlanImportException
 import app.todo.data.PlanPdfParser
 import app.todo.data.StudyPlan
@@ -68,4 +69,32 @@ class PlanPdfParserTest {
         assertEquals(plan.title, again.title)
     }
 
+
+    /** A PDF with [count] compressed streams, each unpacking to a text block padded to [size] bytes. */
+    private fun bomb(count: Int, size: Int): ByteArray {
+        val content = ("BT (hello) Tj ET" + " ".repeat(size)).toByteArray()
+        val packed = java.io.ByteArrayOutputStream().also { out ->
+            java.util.zip.DeflaterOutputStream(out).use { it.write(content) }
+        }.toByteArray()
+        val pdf = java.io.ByteArrayOutputStream()
+        pdf.write("%PDF-1.7\n".toByteArray())
+        repeat(count) {
+            pdf.write("1 0 obj << /Filter /FlateDecode >>\nstream\n".toByteArray())
+            pdf.write(packed)
+            pdf.write("endstream\nendobj\n".toByteArray())
+        }
+        return pdf.toByteArray()
+    }
+
+    @Test
+    fun aStreamThatUnpacksHugeIsSkipped() {
+        val e = assertThrows(PlanImportException::class.java) { PlanPdfParser.parse(bomb(1, 9 * 1024 * 1024)) }
+        assertTrue(e.message!!.startsWith("No readable text"))
+    }
+
+    @Test
+    fun tooMuchTextAltogetherIsRefused() {
+        val e = assertThrows(PlanImportException::class.java) { PlanPdfParser.parse(bomb(3, 6 * 1024 * 1024)) }
+        assertTrue(e.message!!.contains("too much text"))
+    }
 }

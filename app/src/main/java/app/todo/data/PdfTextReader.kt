@@ -20,10 +20,16 @@ internal object PdfTextReader {
     private val nameRx = Regex("/(\\w+)")
     private val tokenRx = Regex("""(-?[\d.]+) -?[\d.]+ -?[\d.]+ -?[\d.]+ (-?[\d.]+) (-?[\d.]+) cm|\bBT\b|\(((?:\\.|[^\\)])*)\)""")
 
+    /** A compressed stream that unpacks to more than this is skipped: page text is far smaller. */
+    private const val MAX_STREAM = 8 * 1024 * 1024
+    /** All the page text together; a small file can otherwise unpack to enough to run the phone out of memory. */
+    private const val MAX_TEXT = 16 * 1024 * 1024
+
     /** One list of lines per content stream that contains text, in file order. */
     fun pages(bytes: ByteArray): List<List<String>> {
         val s = String(bytes, latin1)
         val pages = ArrayList<List<String>>()
+        var textSize = 0L
         for (m in streamRx.findAll(s)) {
             val objStart = s.lastIndexOf("obj", m.range.first).coerceAtLeast(0)
             val dict = s.substring(objStart, m.range.first)
@@ -42,6 +48,8 @@ internal object PdfTextReader {
             if (!ok) continue
             val text = String(data, latin1)
             if (!text.contains("BT")) continue
+            textSize += text.length
+            if (textSize > MAX_TEXT) throw PlanImportException("This PDF holds too much text to be a study plan.")
             pages += tokenize(text)
         }
         return pages
@@ -121,6 +129,7 @@ internal object PdfTextReader {
             while (!inflater.finished()) {
                 val n = inflater.inflate(buf)
                 if (n == 0 && (inflater.needsInput() || inflater.needsDictionary())) break
+                if (out.size() + n > MAX_STREAM) return null
                 out.write(buf, 0, n)
             }
             out.toByteArray()

@@ -46,6 +46,8 @@ object PlanPdfParser {
         }
         val pages = try {
             PdfTextReader.pages(bytes)
+        } catch (e: PlanImportException) {
+            throw e
         } catch (e: Exception) {
             throw PlanImportException("Could not read the text in this PDF.")
         }
