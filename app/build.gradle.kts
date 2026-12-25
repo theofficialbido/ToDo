@@ -8,7 +8,7 @@ plugins {
 // Android only installs an APK over the installed app (keeping its data) if it has the same package, the same signing
 // key and a higher versionCode. The versionCode is minutes since 2026-01-01, so every build is newer than the last one.
 val appVersionCode = ((System.currentTimeMillis() - 1_767_225_600_000L) / 60_000L).toInt()
-val appVersionName = "1.5"
+val appVersionName = "1.6"
 // GitHub repository ("owner/name") whose latest release the in-app updater checks. Forks can pass -PupdateRepo=you/ToDo.
 val updateRepo = providers.gradleProperty("updateRepo").orNull?.takeIf { it.isNotBlank() } ?: "theofficialbido/ToDo"
 
