@@ -186,4 +186,11 @@ class ThemesTest {
             assertTrue("$name end", xml.contains("android:endColor=\"${hex(t.bannerEnd)}\"", ignoreCase = true))
         }
     }
+
+    @Test fun aGreyCustomAccentGivesAGreyBannerAndSurfaces() {
+        val t = Themes.custom(0xFF4E4E4E.toInt())
+        listOf(t.bannerStart, t.bannerEnd, t.light.background, t.light.surfaceContainerHighest, t.dark.background, t.dark.surface).forEach {
+            assertTrue("${Themes.hex(it)} should be grey", Themes.toHsl(it)[1] < 0.05f)
+        }
+    }
 }

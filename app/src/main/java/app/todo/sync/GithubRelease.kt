@@ -31,6 +31,9 @@ object ReleaseLogic {
 
     fun isNewer(remote: String, installed: String): Boolean = compareVersions(remote, installed) > 0
 
+    /** Android's optString turns a JSON null into the word "null". */
+    private fun JSONObject.text(key: String): String = if (isNull(key)) "" else optString(key)
+
     /** Returns null for a draft, a prerelease, or a release without an .apk asset or tag. */
     fun parse(json: String): GithubRelease? {
         val o = JSONObject(json)
@@ -45,9 +48,9 @@ object ReleaseLogic {
                 if (url.isEmpty()) continue
                 return GithubRelease(
                     version = version,
-                    name = o.optString("name").ifBlank { "ToDo $version" },
-                    notes = o.optString("body"),
-                    htmlUrl = o.optString("html_url"),
+                    name = o.text("name").ifBlank { "ToDo $version" },
+                    notes = o.text("body"),
+                    htmlUrl = o.text("html_url"),
                     apkUrl = url,
                     apkSize = a.optLong("size", 0),
                 )

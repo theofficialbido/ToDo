@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -55,12 +56,11 @@ import app.todo.data.MilestoneState
 import app.todo.data.PhaseProgress
 import app.todo.data.PlanProgress
 import app.todo.data.formatMinutes
+import app.todo.data.tasksWord
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-private val Good = Color(0xFF2E9E6B)
-private val Warn = Color(0xFFD64545)
 private val DayFmt = DateTimeFormatter.ofPattern("EEE d MMM yyyy")
 private val ShortFmt = DateTimeFormatter.ofPattern("d MMM")
 
@@ -85,11 +85,13 @@ fun PlanScreen(vm: MainViewModel, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var showShift by remember { mutableStateOf(false) }
 
+    val listState = rememberLazyListState()
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()),
             contentPadding = PaddingValues(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -111,7 +113,7 @@ fun PlanScreen(vm: MainViewModel, onBack: () -> Unit) {
                                 onClick = {
                                     vm.loadPlan { added ->
                                         scope.launch {
-                                            snackbar.showSnackbar(if (added >= 0) "Study plan loaded: $added tasks" else "Could not load the plan")
+                                            snackbar.showSnackbar(if (added >= 0) "Study plan loaded: ${tasksWord(added)}" else "Could not load the plan")
                                         }
                                     }
                                 },
@@ -140,6 +142,7 @@ fun PlanScreen(vm: MainViewModel, onBack: () -> Unit) {
                 )
             }
         }
+        StatusBarScrim(listState.canScrollBackward)
     }
 
     val p = progress
@@ -153,8 +156,12 @@ fun PlanScreen(vm: MainViewModel, onBack: () -> Unit) {
                 vm.shiftPlan(weeks) { result ->
                     scope.launch {
                         snackbar.currentSnackbarData?.dismiss()
+                        if (result.moved == 0) {
+                            snackbar.showSnackbar("No unfinished plan tasks to move")
+                            return@launch
+                        }
                         val r = snackbar.showSnackbar(
-                            "Moved ${result.moved} tasks by $weeks week${if (weeks == 1) "" else "s"}",
+                            "Moved ${tasksWord(result.moved)} by $weeks week${if (weeks == 1) "" else "s"}",
                             actionLabel = "Undo",
                             duration = SnackbarDuration.Long,
                         )
@@ -244,7 +251,7 @@ private fun StatusCard(p: PlanProgress, onBehind: () -> Unit) {
         Column(Modifier.padding(16.dp)) {
             Text(
                 if (behind) "Behind: ${p.overdueTasks} overdue task${if (p.overdueTasks == 1) "" else "s"}" else "On track",
-                color = if (behind) Warn else Good,
+                color = if (behind) badColor() else goodColor(),
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp,
             )
@@ -312,7 +319,7 @@ private fun PhaseCard(ph: PhaseProgress, today: Long) {
                 Text(
                     status,
                     fontSize = 12.sp,
-                    color = if (ph.finished) Good else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (ph.finished) goodColor() else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (ph.start != null && ph.end != null) {
@@ -324,7 +331,7 @@ private fun PhaseCard(ph: PhaseProgress, today: Long) {
                     modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
                 )
             }
-            Bar(ph.fraction, if (ph.finished) Good else MaterialTheme.colorScheme.primary)
+            Bar(ph.fraction, if (ph.finished) goodColor() else MaterialTheme.colorScheme.primary)
         }
     }
 }
@@ -341,11 +348,11 @@ private fun MilestoneRow(m: MilestoneState, today: Long) {
             Icon(
                 if (m.done) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
                 contentDescription = if (m.done) "Done" else "Not done",
-                tint = if (m.done) Good else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (m.done) goodColor() else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(end = 12.dp),
             )
             Column(Modifier.weight(1f)) {
-                Text("${m.id}  ·  ${day(m.due)}", fontWeight = FontWeight.SemiBold, color = if (overdue) Warn else MaterialTheme.colorScheme.onSurface)
+                Text("${m.id}  ·  ${day(m.due)}", fontWeight = FontWeight.SemiBold, color = if (overdue) badColor() else MaterialTheme.colorScheme.onSurface)
                 Text(m.doneWhen, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

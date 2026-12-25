@@ -1,11 +1,13 @@
 package app.todo
 
+import app.todo.data.PlanItem
 import app.todo.data.StudyPlan
 import app.todo.data.Task
 import app.todo.data.TaskItem
 import app.todo.data.computePlanProgress
 import app.todo.data.groupTasks
 import app.todo.data.planTaskTitle
+import app.todo.data.planTasksToDetach
 import app.todo.data.shiftedDates
 import app.todo.data.weekStart
 import org.junit.Assert.assertEquals
@@ -17,6 +19,36 @@ import java.io.File
 import java.time.LocalDate
 
 class PlanTest {
+    @Test
+    fun phasesSortByNumberNotAsText() {
+        val plan = StudyPlan(
+            title = "p", start = "2026-10-17", end = "2026-10-17", phases = emptyList(), milestones = emptyList(),
+            items = emptyList(), references = emptyMap(),
+        )
+        val tasks = listOf("P10", "P2", "P1").mapIndexed { i, p ->
+            Task(id = i + 1L, title = p, dueDay = 1, planItemId = "a$i", phaseId = p)
+        }
+        assertEquals(listOf("P1", "P2", "P10"), computePlanProgress(tasks, plan, 1).phases.map { it.id })
+    }
+
+    @Test
+    fun finishedTasksTheNewPlanAlsoHasStayLinked() {
+        val plan = StudyPlan(
+            title = "p", start = "2026-10-17", end = "2026-10-17", phases = emptyList(),
+            milestones = emptyList(),
+            items = listOf(PlanItem("w01-2026-10-17-0", "2026-10-17", "STUDY", 60, "Shells", emptyList(), 1, "P1")),
+            references = emptyMap(),
+        )
+        fun done(id: Long, planId: String, title: String) =
+            Task(id = id, title = title, dueDay = 1, done = true, planItemId = planId)
+        val finished = listOf(
+            done(1, "w01-2026-10-17-0", "Study 1h: Shells"),
+            done(2, "w01-2026-10-17-0", "Study 1h: Another plan"),
+            done(3, "ms-M9", "Milestone M9: gone"),
+        )
+        assertEquals(listOf(2L, 3L), planTasksToDetach(finished, plan))
+    }
+
     private val plan: StudyPlan by lazy {
         StudyPlan.parse(File("src/main/assets/study_plan.json").readText(Charsets.UTF_8))
     }

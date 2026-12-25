@@ -46,19 +46,27 @@ object PlanLoader {
     }
 
     /**
-     * Swaps the current plan for [plan]: unfinished tasks of the old plan are removed, finished ones stay as ordinary
-     * completed tasks (their plan link is dropped), then the new plan's tasks are created and the plan is stored.
+     * Swaps the current plan for [plan]: unfinished tasks of the old plan are removed and finished ones are kept (still
+     * linked when the new plan has the same activity, otherwise as ordinary completed tasks), then the new plan's other
+     * tasks are created and the plan is stored.
      */
     suspend fun replaceWith(context: Context, db: AppDatabase, plan: StudyPlan): ReplaceOutcome =
         withContext(Dispatchers.IO) {
             val target = importedFile(context)
+            val old = plan(context)
             val tmp = File(target.parentFile, "$IMPORTED.tmp")
             tmp.writeText(plan.toJson(), Charsets.UTF_8)
             try {
                 val outcome = db.withTransaction {
+                    // the old phases' categories, to drop the ones the swap leaves empty (nothing else deletes them)
+                    val phaseCategories = db.tasks().openPlanTasks().mapNotNull { it.phaseId }.distinct()
+                        .mapNotNull { db.categories().findByName(old.categoryName(it))?.id }
                     val removed = db.tasks().deleteOpenPlanTasks()
-                    val kept = db.tasks().detachPlanTasks()
-                    ReplaceOutcome(insertMissing(db, plan), removed, kept)
+                    val finished = db.tasks().donePlanTasks()
+                    planTasksToDetach(finished, plan).chunked(500).forEach { db.tasks().detachPlanTasks(it) }
+                    val added = insertMissing(db, plan)
+                    db.categories().deleteUnused(phaseCategories)
+                    ReplaceOutcome(added, removed, finished.size)
                 }
                 Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
                 cached = plan
@@ -101,7 +109,7 @@ object PlanLoader {
             // A milestone belongs to the phase whose activities end on or just before its due date.
             val phaseId = plan.items.lastOrNull { it.date <= m.due }?.phaseId ?: "P0"
             fresh += Task(
-                title = "Milestone ${m.id}: ${m.doneWhen}",
+                title = milestoneTitle(m.id, m.doneWhen),
                 dueDay = LocalDate.parse(m.due).toEpochDay(),
                 categoryId = categoryFor(phaseId),
                 planItemId = id,

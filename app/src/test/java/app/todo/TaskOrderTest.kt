@@ -107,4 +107,14 @@ class TaskOrderTest {
         assertEquals(listOf(1L, 3L, 2L), CategoryOrder.moved(cats, 2, 1))
         assertEquals(listOf(1L, 2L, 3L), CategoryOrder.moved(cats, 1, -1))
     }
+
+    @Test
+    fun undoingAMoveGivesBackTheDraggedPlace() {
+        val before = listOf(3L, 1L, 2L)
+        assertEquals(before, TaskOrder.reinsert(listOf(1L, 2L), before, setOf(3L)))
+        assertEquals(before, TaskOrder.reinsert(listOf(3L, 2L), before, setOf(1L)))
+        assertEquals(before, TaskOrder.reinsert(emptyList(), before, setOf(1L, 2L, 3L)))
+        // a task that never had a place is not given one
+        assertEquals(listOf(1L), TaskOrder.reinsert(listOf(1L), before, setOf(9L)))
+    }
 }

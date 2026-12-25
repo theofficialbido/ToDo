@@ -14,6 +14,7 @@ import app.todo.data.Repository
 import app.todo.data.ThemePrefs
 import app.todo.data.Themes
 import app.todo.data.computeStats
+import app.todo.data.doneDueToday
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -64,7 +65,9 @@ class TodoWidget : AppWidgetProvider() {
         private fun open(context: Context, what: String?, code: Int): PendingIntent {
             val intent = Intent(context, MainActivity::class.java)
                 .setAction("open-${what ?: "app"}")
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                )
             what?.let { intent.putExtra(MainActivity.EXTRA_OPEN, it) }
             return PendingIntent.getActivity(context, code, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         }
@@ -84,7 +87,7 @@ class TodoWidget : AppWidgetProvider() {
                 setTextColor(R.id.widget_add_task, theme.light.primary)
                 setTextViewText(
                     R.id.widget_today,
-                    if (stats.dueToday == 0) "Nothing due today" else "${stats.doneToday} of ${stats.dueToday} done",
+                    if (stats.dueToday == 0) "Nothing due today" else "${doneDueToday(tasks, today)} of ${stats.dueToday} done",
                 )
                 setTextViewText(
                     R.id.widget_sub,

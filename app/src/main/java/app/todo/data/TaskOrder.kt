@@ -76,6 +76,20 @@ object TaskOrder {
     }
 
     /**
+     * The saved order after a move is undone: each of [ids] that had a place in [before] and lost it goes back after
+     * the nearest task that preceded it there (or to the front).
+     */
+    fun reinsert(order: List<Long>, before: List<Long>, ids: Set<Long>): List<Long> {
+        val out = order.toMutableList()
+        before.forEachIndexed { i, id ->
+            if (id !in ids || id in out) return@forEachIndexed
+            val previous = before.subList(0, i).lastOrNull { it in out }
+            out.add(if (previous == null) 0 else out.indexOf(previous) + 1, id)
+        }
+        return out
+    }
+
+    /**
      * The saved order after one day was rearranged to [fullDayNew]: every other day keeps its place and finished or
      * deleted tasks (not in [existing]) are dropped, so the list cannot grow forever.
      */

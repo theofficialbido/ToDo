@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -150,7 +151,9 @@ object Reminders {
         val style = NotificationCompat.InboxStyle()
         digest.lines.forEach { style.addLine(it) }
         val contentIntent = PendingIntent.getActivity(
-            context, 0, Intent(context, MainActivity::class.java),
+            context, 0,
+            // Bring the open app forward instead of stacking a second copy on top of it.
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(context, channelId)
@@ -166,6 +169,15 @@ object Reminders {
         } catch (_: SecurityException) {
             // Permission was revoked between the check and the call; nothing to do.
         }
+    }
+}
+
+/** The pending runs are fixed delays, so work them out again when the clock or time zone changes. */
+class ClockChangeReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_TIMEZONE_CHANGED && intent.action != Intent.ACTION_TIME_CHANGED) return
+        Reminders.apply(context)
+        Reminders.applyEvening(context)
     }
 }
 

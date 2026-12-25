@@ -2,12 +2,18 @@ package app.todo.data
 
 data class BannerStats(val dueToday: Int, val doneToday: Int, val allTimeDone: Int)
 
+/** Finished tasks among those due today: the "X of Y done" numerator, never more than Y. */
+fun doneDueToday(tasks: List<Task>, today: Long): Int = tasks.count { it.dueDay == today && it.done }
+
 /** Tasks due today (finished or not), tasks completed today (whatever their deadline), and the lifetime counter. */
 fun computeStats(tasks: List<Task>, today: Long, allTimeDone: Int): BannerStats = BannerStats(
     dueToday = tasks.count { it.dueDay == today },
     doneToday = tasks.count { it.done && it.completedDay == today },
     allTimeDone = allTimeDone,
 )
+
+/** How many finished tasks the list keeps, newest first. */
+const val COMPLETED_SHOWN = 50
 
 data class TaskGroups(
     val overdue: List<TaskItem>,
@@ -33,6 +39,6 @@ fun groupTasks(items: List<TaskItem>, today: Long): TaskGroups {
         later = future.filter { it.isLater() },
         completed = items.filter { it.task.done }
             .sortedByDescending { it.task.completedDay ?: 0L }
-            .take(50),
+            .take(COMPLETED_SHOWN),
     )
 }

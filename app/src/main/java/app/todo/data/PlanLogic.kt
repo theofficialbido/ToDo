@@ -40,6 +40,19 @@ fun findLinks(text: String): List<String> =
 /** A link as written in the plan, made openable. */
 fun linkUrl(link: String): String = if (link.startsWith("http", ignoreCase = true)) link else "https://$link"
 
+/** The title of a milestone's task. */
+fun milestoneTitle(id: String, doneWhen: String): String = "Milestone $id: $doneWhen"
+
+/**
+ * Ids of the [finished] tasks to unlink when [plan] replaces their plan. A task the new plan also has (same plan id and
+ * title) stays linked, so importing a corrected plan does not bring finished work back as open.
+ */
+fun planTasksToDetach(finished: List<Task>, plan: StudyPlan): List<Long> {
+    val titles = plan.items.associate { it.id to planTaskTitle(it.kind, it.minutes, it.text) } +
+        plan.milestones.associate { "ms-${it.id}" to milestoneTitle(it.id, it.doneWhen) }
+    return finished.filter { titles[it.planItemId] != it.title }.map { it.id }
+}
+
 /**
  * The "Behind?" rule: every unfinished plan task moves later by [weeks] weeks, and nothing is left in the past.
  * Returns task id -> new due day.
@@ -89,7 +102,8 @@ fun computePlanProgress(tasks: List<Task>, plan: StudyPlan, today: Long): PlanPr
     val activities = tasks.filter { it.isPlan && !it.isMilestone }
     val weekFrom = weekStart(today)
     val weekTo = weekFrom + 6
-    val phaseIds = (plan.phases.map { it.id } + activities.mapNotNull { it.phaseId }).distinct().sorted()
+    val phaseIds = (plan.phases.map { it.id } + activities.mapNotNull { it.phaseId }).distinct()
+        .sortedWith(compareBy({ it.removePrefix("P").toIntOrNull() ?: Int.MAX_VALUE }, { it }))
 
     val phases = phaseIds.mapNotNull { id ->
         val own = activities.filter { it.phaseId == id }

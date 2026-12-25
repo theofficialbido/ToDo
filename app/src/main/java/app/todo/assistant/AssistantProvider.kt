@@ -21,6 +21,8 @@ import java.time.LocalDate
  * Every reply is a Bundle with `ok` (Boolean), `json` (String payload) and, only when ok is false, `error` (String).
  * Callers without the permission get a SecurityException instead of a Bundle.
  *
+ * Extras are checked by [AssistantArgs]: wrong types, over-long text and due days outside 1900-2100 are refused.
+ *
  * Methods (extras in, `json` out):
  *  - listTasks: `fromDay` Long?, `toDay` Long? (epoch days, inclusive), `includeDone` Boolean = false,
  *    `includeUndated` Boolean = true. -> [{id, title, dueDay, date "yyyy-MM-dd", category, done, kind?}], sorted by dueDay
@@ -46,7 +48,10 @@ class AssistantProvider : ContentProvider() {
         context!!.enforceCallingPermission(PERMISSION, "Jarvis access only")
         return try {
             // call() runs on a binder thread, so blocking here is fine.
-            val json = runBlocking { dispatch(method, extras ?: Bundle.EMPTY) }
+            val sent = extras ?: Bundle.EMPTY
+            @Suppress("DEPRECATION")
+            val args = AssistantArgs { sent.get(it) }
+            val json = runBlocking { dispatch(method, args) }
             if (json == null) reply(false, "", "unknown method") else reply(true, json)
         } catch (e: Exception) {
             reply(false, "", e.message ?: e.javaClass.simpleName)
@@ -54,27 +59,26 @@ class AssistantProvider : ContentProvider() {
     }
 
     /** Returns the JSON payload, or null for an unknown method. */
-    private suspend fun dispatch(method: String, extras: Bundle): String? = when (method) {
+    private suspend fun dispatch(method: String, args: AssistantArgs): String? = when (method) {
         "listTasks" -> {
             val filter = TaskFilter(
-                fromDay = extras.optLong("fromDay"),
-                toDay = extras.optLong("toDay"),
-                includeDone = extras.getBoolean("includeDone", false),
-                includeUndated = extras.getBoolean("includeUndated", true),
+                fromDay = args.long("fromDay"),
+                toDay = args.long("toDay"),
+                includeDone = args.boolean("includeDone", false),
+                includeUndated = args.boolean("includeUndated", true),
             )
             AssistantJson.tasksJson(AssistantJson.select(db.tasks().allWithCategory(), filter))
         }
         "addTask" -> {
-            val title = extras.getString("title")?.trim().orEmpty()
-            require(title.isNotEmpty()) { "title is required" }
-            val day = extras.optLong("dueDay") ?: LocalDate.now().toEpochDay()
+            val title = args.title()
+            val day = args.dueDay(LocalDate.now().toEpochDay())
             // Same repository call as the add screen, with the category as a "new" name (case-insensitive find or create).
-            val id = repo.addTask(title, day, null, extras.getString("category").orEmpty())
+            val id = repo.addTask(title, day, null, args.category())
             afterChange()
             AssistantJson.idJson(id)
         }
         "completeTask" -> {
-            val id = extras.optLong("id") ?: throw IllegalArgumentException("id is required")
+            val id = args.id()
             requireNotNull(db.tasks().get(id)) { "task not found" }
             repo.setDone(id, true, LocalDate.now().toEpochDay())
             afterChange()
@@ -96,8 +100,6 @@ class AssistantProvider : ContentProvider() {
         TodoWidget.refresh(app)
         LaptopSync.requestSoon(app)
     }
-
-    private fun Bundle.optLong(key: String): Long? = if (containsKey(key)) getLong(key) else null
 
     private fun reply(ok: Boolean, json: String, error: String? = null) = Bundle().apply {
         putBoolean("ok", ok)

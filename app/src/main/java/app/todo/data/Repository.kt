@@ -1,6 +1,7 @@
 package app.todo.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,7 +27,8 @@ class Repository(context: Context) {
         combine(categories, _categoryOrder) { list, order -> CategoryOrder.ordered(list, order) }
 
     // The all-time counter lives outside the tasks table so deleting a finished task never lowers it.
-    private val _allTimeDone = MutableStateFlow(prefs.getInt(KEY_ALL_TIME, 0))
+    // One per process: the screen and the assistant provider each hold a Repository, and both change this number.
+    private val _allTimeDone = sharedAllTime(prefs)
     val allTimeDone: StateFlow<Int> = _allTimeDone
 
     /** Returns the id of the category with this name, creating it if it is new (case-insensitive match). */
@@ -37,15 +39,21 @@ class Repository(context: Context) {
     }
 
     /** Returns the new task's id (the screen ignores it; the assistant API reports it back). */
-    suspend fun addTask(title: String, dueDay: Long, existingCategoryId: Long?, newCategory: String): Long {
-        val catId = if (newCategory.isNotBlank()) categoryId(newCategory) else existingCategoryId
-        return db.tasks().insert(Task(title = title.trim(), dueDay = dueDay, categoryId = catId))
-    }
+    suspend fun addTask(title: String, dueDay: Long, existingCategoryId: Long?, newCategory: String): Long =
+        // One transaction: two adds naming the same new category must not both try to create it (the loser got id -1).
+        db.withTransaction {
+            val catId = if (newCategory.isNotBlank()) categoryId(newCategory) else existingCategoryId
+            db.tasks().insert(Task(title = title.trim(), dueDay = dueDay, categoryId = catId))
+        }
 
     suspend fun updateTask(id: Long, title: String, dueDay: Long, existingCategoryId: Long?, newCategory: String) {
-        val task = db.tasks().get(id) ?: return
-        val catId = if (newCategory.isNotBlank()) categoryId(newCategory) else existingCategoryId
-        db.tasks().update(task.copy(title = title.trim(), dueDay = dueDay, categoryId = catId))
+        // One transaction, so a tick arriving from the assistant mid-edit is not overwritten by the stale row.
+        db.withTransaction {
+            val task = db.tasks().get(id) ?: return@withTransaction
+            val catId = if (newCategory.isNotBlank()) categoryId(newCategory) else existingCategoryId
+            db.tasks().update(task.copy(title = title.trim(), dueDay = dueDay, categoryId = catId))
+            if (task.dueDay != dueDay) forgetOrder(listOf(id))
+        }
     }
 
     /** Puts a deleted task back (same id), used by the Undo action. */
@@ -54,12 +62,8 @@ class Repository(context: Context) {
     }
 
     suspend fun setDone(id: Long, done: Boolean, today: Long) {
-        val task = db.tasks().get(id) ?: return
-        if (task.done == done) return
-        db.tasks().update(task.copy(done = done, completedDay = if (done) today else null))
-        val next = (_allTimeDone.value + if (done) 1 else -1).coerceAtLeast(0)
-        _allTimeDone.value = next
-        prefs.edit().putInt(KEY_ALL_TIME, next).apply()
+        val changed = db.tasks().setDoneIfChanged(id, done, if (done) today else null)
+        if (changed == 1) bumpAllTime(if (done) 1 else -1)
     }
 
     suspend fun delete(id: Long) = db.tasks().delete(id)
@@ -68,9 +72,11 @@ class Repository(context: Context) {
 
     private fun bumpAllTime(delta: Int) {
         if (delta == 0) return
-        val next = (_allTimeDone.value + delta).coerceAtLeast(0)
-        _allTimeDone.value = next
-        prefs.edit().putInt(KEY_ALL_TIME, next).apply()
+        synchronized(_allTimeDone) {
+            val next = (_allTimeDone.value + delta).coerceAtLeast(0)
+            _allTimeDone.value = next
+            prefs.edit().putInt(KEY_ALL_TIME, next).apply()
+        }
     }
 
     /**
@@ -88,6 +94,29 @@ class Repository(context: Context) {
             _taskOrder.value = merged
             prefs.edit().putString(KEY_TASK_ORDER, OrderCodec.encode(merged)).apply()
         }
+    }
+
+    /** A task that changes day loses its dragged place, so it arrives at the end of its new day. */
+    private fun forgetOrder(ids: Collection<Long>) {
+        val gone = ids.toSet()
+        val next = _taskOrder.value.filter { it !in gone }
+        if (next.size == _taskOrder.value.size) return
+        orderBeforeMove = _taskOrder.value
+        saveTaskOrder(next)
+    }
+
+    /** The order before the last move took places away, so that Undo can give them back. */
+    private var orderBeforeMove: List<Long> = emptyList()
+
+    /** [ids] are going back to their old day: give them their old places again. */
+    private fun recallOrder(ids: Set<Long>) {
+        val next = TaskOrder.reinsert(_taskOrder.value, orderBeforeMove, ids)
+        if (next != _taskOrder.value) saveTaskOrder(next)
+    }
+
+    private fun saveTaskOrder(order: List<Long>) {
+        _taskOrder.value = order
+        prefs.edit().putString(KEY_TASK_ORDER, OrderCodec.encode(order)).apply()
     }
 
     /** Saves the order the category chips are shown in. [ids] is the whole list in its new order. */
@@ -122,6 +151,7 @@ class Repository(context: Context) {
     suspend fun moveToDay(ids: Collection<Long>, day: Long): List<Task> = db.withTransaction {
         val rows = ids.mapNotNull { db.tasks().get(it) }.filter { it.dueDay != day }
         db.tasks().updateAll(rows.map { it.copy(dueDay = day) })
+        forgetOrder(rows.map { it.id })
         rows
     }
 
@@ -139,10 +169,14 @@ class Repository(context: Context) {
     suspend fun restoreAll(rows: List<Task>) {
         val delta = db.withTransaction {
             var d = 0
+            val movedBack = HashSet<Long>()
             for (row in rows) {
-                d += counterDelta(db.tasks().get(row.id), row)
+                val current = db.tasks().get(row.id)
+                if (current != null && current.dueDay != row.dueDay) movedBack += row.id
+                d += counterDelta(current, row)
                 db.tasks().restore(row)
             }
+            recallOrder(movedBack)
             d
         }
         bumpAllTime(delta)
@@ -200,6 +234,15 @@ class Repository(context: Context) {
         _sampleActive.value = false
     }
 
+    private val _planOfferHidden = MutableStateFlow(prefs.getBoolean(KEY_PLAN_OFFER_HIDDEN, false))
+    /** True once "Not now" was tapped on the list's study plan card. */
+    val planOfferHidden: StateFlow<Boolean> = _planOfferHidden
+
+    fun hidePlanOffer() {
+        _planOfferHidden.value = true
+        prefs.edit().putBoolean(KEY_PLAN_OFFER_HIDDEN, true).apply()
+    }
+
     suspend fun plan(): StudyPlan = PlanLoader.plan(appContext)
 
     /** Adds the bundled study plan's tasks (idempotent). Returns how many were created. */
@@ -218,6 +261,7 @@ class Repository(context: Context) {
         val moves = shiftedDates(open, weeks, today)
         val old = open.filter { moves[it.id] != it.dueDay }.associate { it.id to it.dueDay }
         db.tasks().updateAll(open.map { it.copy(dueDay = moves.getValue(it.id)) })
+        forgetOrder(old.keys)
         old
     }
 
@@ -227,6 +271,7 @@ class Repository(context: Context) {
                 val t = db.tasks().get(id) ?: continue
                 db.tasks().update(t.copy(dueDay = day))
             }
+            recallOrder(old.keys)
         }
     }
 
@@ -234,9 +279,16 @@ class Repository(context: Context) {
         const val KEY_ALL_TIME = "all_time_done"
         const val KEY_TASK_ORDER = "task_order"
         const val KEY_CATEGORY_ORDER = "category_order"
+        const val KEY_PLAN_OFFER_HIDDEN = "plan_offer_hidden"
         const val KEY_SAMPLE = "sample_active"
         const val KEY_SAMPLE_TASKS = "sample_task_ids"
         const val KEY_SAMPLE_CATEGORIES = "sample_category_ids"
+
+        private var allTimeFlow: MutableStateFlow<Int>? = null
+
+        @Synchronized
+        private fun sharedAllTime(prefs: SharedPreferences): MutableStateFlow<Int> =
+            allTimeFlow ?: MutableStateFlow(prefs.getInt(KEY_ALL_TIME, 0)).also { allTimeFlow = it }
 
         /** The saved same-day task order, for code that lists tasks without a Repository (reminders). */
         fun loadTaskOrder(context: Context): List<Long> = OrderCodec.decode(

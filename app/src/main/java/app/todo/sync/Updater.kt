@@ -172,10 +172,10 @@ object Updater {
                 if (UpdatePrefs.source(context) == UpdateSource.GITHUB) {
                     val url = info?.apkUrl ?: return@withContext "No download is available. Check for updates again."
                     downloadGithub(url, info.apkSize, file, onProgress)
-                    ApkVerifier.verify(context, file)?.let { file.delete(); return@withContext it }
                 } else {
                     SelfUpdater.download(context, file)
                 }
+                ApkVerifier.verify(context, file)?.let { file.delete(); return@withContext it }
             } catch (e: IOException) {
                 return@withContext e.message ?: "Download failed"
             } catch (e: Exception) {
@@ -260,7 +260,9 @@ object Updater {
         if (UpdatePrefs.notified(context) == info.versionName || !Reminders.canNotify(context)) return
         UpdatePrefs.setNotified(context, info.versionName)
         val tap = PendingIntent.getActivity(
-            context, NOTIFY_TAP_CODE, Intent(context, MainActivity::class.java),
+            context, NOTIFY_TAP_CODE,
+            // Bring the open app forward instead of stacking a second copy on top of it.
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         SelfUpdater.notify(context, "ToDo ${info.versionName} is available", "Open the app to read what's new and update.", tap)
@@ -292,15 +294,15 @@ object ApkVerifier {
         val archive = pm.getPackageArchiveInfo(file.path, flags) ?: return "The downloaded file is not a valid app."
         if (archive.packageName != context.packageName) return "The downloaded file is a different app, so it was not installed."
         val installed = pm.getPackageInfo(context.packageName, flags)
-        val a = signers(archive, modern)
-        val b = signers(installed, modern)
+        val a = signers(archive)
+        val b = signers(installed)
         if (a.isEmpty() || a != b) return "The downloaded update is not signed with the same key as this app, so it was not installed."
         return null
     }
 
     @Suppress("DEPRECATION")
-    private fun signers(info: android.content.pm.PackageInfo, modern: Boolean): Set<String> {
-        val sigs = if (modern) info.signingInfo?.apkContentsSigners
+    private fun signers(info: android.content.pm.PackageInfo): Set<String> {
+        val sigs = if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners
         else info.signatures
         return sigs?.map { it.toCharsString() }?.toSet() ?: emptySet()
     }

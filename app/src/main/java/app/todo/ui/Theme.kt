@@ -11,12 +11,15 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -82,6 +85,12 @@ val LocalBrand = staticCompositionLocalOf { brandOf(Themes.CLASSIC, dark = false
 /** The banner gradient of the current theme (Classic: indigo into teal). */
 val HeaderGradient: Brush
     @Composable @ReadOnlyComposable get() = LocalBrand.current.gradient
+
+/** Sits behind the status bar once the banner has scrolled away, so the white status icons stay readable. */
+@Composable
+fun StatusBarScrim(visible: Boolean, modifier: Modifier = Modifier) {
+    if (visible) Spacer(modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(LocalBrand.current.bannerStart))
+}
 
 /** Text on the banner: white, and the muted white for secondary lines (at least 4.5:1 on every theme but Classic's teal end). */
 val OnBanner = Color(Themes.ON_BANNER)

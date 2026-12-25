@@ -48,6 +48,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -184,6 +185,9 @@ internal class RowEnv(
 /** The drag handle: drag from here at once (the rest of a row needs a long press to select, or to drag in Reorder mode). */
 @Composable
 internal fun DragHandle(description: String, drag: TaskDrag, section: String, items: List<TaskItem>, id: Long, modifier: Modifier = Modifier) {
+    // The gesture outlives recompositions, so it reads the section and rows as they are when a drag starts.
+    val latestSection by rememberUpdatedState(section)
+    val latestItems by rememberUpdatedState(items)
     Icon(
         Icons.Filled.DragHandle, description,
         tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -192,7 +196,7 @@ internal fun DragHandle(description: String, drag: TaskDrag, section: String, it
             .padding(8.dp)
             .pointerInput(id) {
                 detectDragGestures(
-                    onDragStart = { drag.start(section, items, id) },
+                    onDragStart = { drag.start(latestSection, latestItems, id) },
                     onDrag = { change, amount -> change.consume(); drag.drag(amount.y) },
                     onDragEnd = { drag.end() },
                     onDragCancel = { drag.end() },

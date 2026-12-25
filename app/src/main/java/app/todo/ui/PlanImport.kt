@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.todo.data.tasksWord
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -76,8 +77,11 @@ fun PlanImportDialogs(vm: MainViewModel) {
                     )
                     if (p.replacing) {
                         Text(
-                            "This replaces your current plan. ${p.openPlanTasks} unfinished plan tasks will be removed. " +
-                                "${p.donePlanTasks} finished ones stay in your list as completed tasks. " +
+                            "This replaces your current plan. " +
+                                (if (p.openPlanTasks == 1) "1 unfinished plan task" else "${p.openPlanTasks} unfinished plan tasks") +
+                                " will be removed. " +
+                                (if (p.donePlanTasks == 1) "1 finished one stays in your list as a completed task. "
+                                else "${p.donePlanTasks} finished ones stay in your list as completed tasks. ") +
                                 "Your own tasks are not touched.",
                             fontSize = 13.sp,
                         )
@@ -111,9 +115,10 @@ fun PlanImportDialogs(vm: MainViewModel) {
             title = { Text("Plan imported") },
             text = {
                 Text(
-                    "Added ${r.added} tasks." +
+                    "Added ${tasksWord(r.added)}." +
                         if (r.removedOpen > 0 || r.keptDone > 0)
-                            " Removed ${r.removedOpen} unfinished tasks of the old plan; ${r.keptDone} finished ones were kept."
+                            " Removed ${r.removedOpen} unfinished ${if (r.removedOpen == 1) "task" else "tasks"} of the old plan; " +
+                                "${r.keptDone} finished ${if (r.keptDone == 1) "one was" else "ones were"} kept."
                         else ""
                 )
             },

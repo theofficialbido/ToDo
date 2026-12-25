@@ -85,6 +85,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -110,6 +111,7 @@ import app.todo.data.ThemeChoice
 import app.todo.data.ThemeMode
 import app.todo.data.ThemeSpec
 import app.todo.data.Themes
+import app.todo.notify.Reminders
 import app.todo.sync.SyncSettings
 import app.todo.sync.UpdateCheck
 import app.todo.sync.UpdateSource
@@ -144,7 +146,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
     val eveningHour by vm.eveningHour.collectAsState()
     val sync by vm.sync.collectAsState()
     val syncing by vm.syncing.collectAsState()
-    var sheet by remember { mutableStateOf<SettingsSheet?>(null) }
+    var sheet by rememberSaveable { mutableStateOf<SettingsSheet?>(null) }
 
     val blocked = { scope.launch { snackbar.showSnackbar("Notifications are blocked for this app in Android settings.") }; Unit }
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -154,6 +156,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
         if (granted) vm.setEvening(true, eveningHour) else blocked()
     }
 
+    val scroll = rememberScrollState()
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbar) },
@@ -162,7 +165,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
             Modifier
                 .padding(bottom = pad.calculateBottomPadding())
                 .imePadding()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(scroll),
         ) {
             GradientHeader(title = "Settings", subtitle = "${themeSummary(theme)} · ToDo ${installed.second}", onBack = onBack)
 
@@ -256,17 +259,22 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                 }
             }
         }
+        StatusBarScrim(scroll.canScrollBackward)
     }
 
     when (sheet) {
         SettingsSheet.CUSTOM_THEME -> CustomThemeSheet(vm, theme, onDismiss = { sheet = null })
         SettingsSheet.MORNING_TIME -> ReminderTimeDialog(
             "Morning reminder", MorningHours, reminderHour,
-            onPick = { vm.setReminder(reminderOn, it) }, onTest = { vm.sendTestReminder() }, onDismiss = { sheet = null },
+            onPick = { vm.setReminder(reminderOn, it) },
+            onTest = { if (Reminders.canNotify(ctx)) vm.sendTestReminder() else { sheet = null; blocked() } },
+            onDismiss = { sheet = null },
         )
         SettingsSheet.EVENING_TIME -> ReminderTimeDialog(
             "Evening summary", EveningHours, eveningHour,
-            onPick = { vm.setEvening(eveningOn, it) }, onTest = { vm.sendTestEvening() }, onDismiss = { sheet = null },
+            onPick = { vm.setEvening(eveningOn, it) },
+            onTest = { if (Reminders.canNotify(ctx)) vm.sendTestEvening() else { sheet = null; blocked() } },
+            onDismiss = { sheet = null },
         )
         SettingsSheet.CONNECTION -> ConnectionSheet(vm, sync, syncing, onDismiss = { sheet = null })
         null -> {}
@@ -526,6 +534,20 @@ private fun TasksCard(vm: MainViewModel, onBack: () -> Unit) {
         RowDivider()
         val sampleActive by vm.sampleActive.collectAsState()
         val hasTasks by vm.hasTasks.collectAsState()
+        var confirmClear by rememberSaveable { mutableStateOf(false) }
+        if (confirmClear) {
+            AlertDialog(
+                onDismissRequest = { confirmClear = false },
+                title = { Text("Clear sample data?") },
+                text = { Text("Removes the invented tasks and categories, including any you edited or ticked off. Your own tasks stay.") },
+                confirmButton = {
+                    TextButton(onClick = { confirmClear = false; vm.clearSampleData() }) {
+                        Text("Clear", color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
+            )
+        }
         NavRow(
             if (sampleActive) Icons.Rounded.Delete else Icons.Rounded.AutoAwesome,
             if (sampleActive) "Clear sample data" else "Load sample data",
@@ -535,7 +557,7 @@ private fun TasksCard(vm: MainViewModel, onBack: () -> Unit) {
                 else -> "Fills the list with invented tasks and the example plan, to look around"
             },
             chevron = false,
-            onClick = { if (sampleActive) vm.clearSampleData() else if (!hasTasks) vm.loadSampleData() },
+            onClick = { if (sampleActive) confirmClear = true else if (!hasTasks) vm.loadSampleData() },
         )
     }
 }
@@ -688,8 +710,9 @@ internal fun syncStatusText(lastStatus: String, lastSyncMillis: Long, syncing: B
 /** Where to find BaseCamp: automatically on the Wi-Fi, a (backup) address and port, and the code; then save and test. */
 @Composable
 private fun ConnectionSheet(vm: MainViewModel, s: SyncSettings, syncing: Boolean, onDismiss: () -> Unit) {
-    var host by remember(s.host) { mutableStateOf(s.host) }
-    var port by remember(s.port) { mutableStateOf(s.port.toString()) }
+    var host by rememberSaveable(s.host) { mutableStateOf(s.host) }
+    var port by rememberSaveable(s.port) { mutableStateOf(s.port.toString()) }
+    // not saveable on purpose: the pairing code stays out of saved instance state
     var code by remember(s.code) { mutableStateOf(s.code) }
     val portNumber = port.toIntOrNull()?.takeIf { it in 1..65535 }
     val valid = code.isNotBlank() && portNumber != null && (host.isNotBlank() || s.autoDiscover)
@@ -783,7 +806,7 @@ private fun ReminderTimeDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column(Modifier.selectableGroup()) {
+            Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
                 hours.forEach { h ->
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp)

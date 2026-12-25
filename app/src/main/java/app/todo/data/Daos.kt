@@ -7,8 +7,15 @@ import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
+/** One statement, so two callers ticking the same task at once count it once: only the one that changes it gets 1. */
+internal const val SET_DONE_IF_CHANGED =
+    "UPDATE tasks SET done = :done, completedDay = :completedDay WHERE id = :id AND done != :done"
+
 @Dao
 interface TaskDao {
+    @Query(SET_DONE_IF_CHANGED)
+    suspend fun setDoneIfChanged(id: Long, done: Boolean, completedDay: Long?): Int
+
     @Query(
         "SELECT t.*, c.name AS categoryName FROM tasks t " +
             "LEFT JOIN categories c ON c.id = t.categoryId ORDER BY t.dueDay, t.id"
@@ -61,12 +68,15 @@ interface TaskDao {
     @Query("DELETE FROM tasks WHERE planItemId IS NOT NULL AND done = 0")
     suspend fun deleteOpenPlanTasks(): Int
 
-    /** Finished plan tasks stay as ordinary completed tasks once their plan is replaced. */
+    @Query("SELECT * FROM tasks WHERE planItemId IS NOT NULL AND done = 1")
+    suspend fun donePlanTasks(): List<Task>
+
+    /** Finished plan tasks the new plan no longer has stay as ordinary completed tasks. */
     @Query(
         "UPDATE tasks SET planItemId = NULL, kind = NULL, plannedMinutes = NULL, refs = NULL, " +
-            "weekNo = NULL, phaseId = NULL WHERE planItemId IS NOT NULL"
+            "weekNo = NULL, phaseId = NULL WHERE id IN (:ids)"
     )
-    suspend fun detachPlanTasks(): Int
+    suspend fun detachPlanTasks(ids: List<Long>)
 
     @Query("SELECT COUNT(*) FROM tasks WHERE planItemId IS NOT NULL AND done = 0")
     suspend fun countOpenPlan(): Int

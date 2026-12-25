@@ -6,15 +6,23 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.SwipeToDismissBoxDefaults
+import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import app.todo.data.COMPLETED_SHOWN
+import app.todo.data.tasksWord
 import app.todo.notify.ReminderPrefs
 import app.todo.notify.Reminders
 import app.todo.sync.UpdateCheck
@@ -89,7 +97,6 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -136,16 +143,20 @@ fun MainScreen(vm: MainViewModel, openRequest: String?, onHandled: () -> Unit) {
         if (openRequest != null) onHandled()
     }
     BackHandler(enabled = screen != Screen.TASKS) { screen = Screen.TASKS }
-    when (screen) {
-        Screen.TASKS -> TaskListScreen(
-            vm,
-            onOpenPlan = { screen = Screen.PLAN },
-            onOpenSettings = { screen = Screen.SETTINGS },
-            showAdd = newTask,
-            onShowAdd = { newTask = it },
-        )
-        Screen.PLAN -> PlanScreen(vm, onBack = { screen = Screen.TASKS })
-        Screen.SETTINGS -> SettingsScreen(vm, onBack = { screen = Screen.TASKS })
+    // Keeps each screen's own state (filter, open sections, scroll) while another one is showing.
+    val screens = rememberSaveableStateHolder()
+    screens.SaveableStateProvider(screen) {
+        when (screen) {
+            Screen.TASKS -> TaskListScreen(
+                vm,
+                onOpenPlan = { screen = Screen.PLAN },
+                onOpenSettings = { screen = Screen.SETTINGS },
+                showAdd = newTask,
+                onShowAdd = { newTask = it },
+            )
+            Screen.PLAN -> PlanScreen(vm, onBack = { screen = Screen.TASKS })
+            Screen.SETTINGS -> SettingsScreen(vm, onBack = { screen = Screen.TASKS })
+        }
     }
     PlanImportDialogs(vm)
 }
@@ -174,6 +185,8 @@ private fun TaskListScreen(
     val sync by vm.sync.collectAsState()
     val syncing by vm.syncing.collectAsState()
     val selection by vm.selection.collectAsState()
+    val hasTasks by vm.hasTasks.collectAsState()
+    val planOfferHidden by vm.planOfferHidden.collectAsState()
 
     var viewing by rememberSaveable { mutableStateOf<Long?>(null) }
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -288,6 +301,7 @@ private fun TaskListScreen(
         )
     }
 
+    val bad = badColor()
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbar) },
@@ -366,7 +380,7 @@ private fun TaskListScreen(
                 }
             }
 
-            if (planLoaded == false && plan != null) {
+            if (planLoaded == false && plan != null && !planOfferHidden) {
                 item(key = "plan-card") {
                     PlanOfferCard(
                         title = plan!!.title,
@@ -374,11 +388,12 @@ private fun TaskListScreen(
                         isExample = isExample,
                         loading = loading,
                         onImport = pickPdf,
+                        onNotNow = vm::hidePlanOffer,
                         onLoad = {
                             vm.loadPlan { added ->
                                 scope.launch {
                                     snackbar.showSnackbar(
-                                        if (added >= 0) "Study plan loaded: $added tasks" else "Could not load the study plan",
+                                        if (added >= 0) "Study plan loaded: ${tasksWord(added)}" else "Could not load the study plan",
                                     )
                                 }
                             }
@@ -395,12 +410,16 @@ private fun TaskListScreen(
                         modifier = Modifier.padding(top = 4.dp),
                     ) {
                         item {
-                            FilterChip(selected = activeFilter == null, onClick = { filter = null }, label = { Text("All") })
+                            FilterChip(
+                                selected = activeFilter == null,
+                                onClick = { filter = null; vm.clearSelection() },
+                                label = { Text("All") },
+                            )
                         }
                         items(categories, key = { it.id }) { c ->
                             FilterChip(
                                 selected = activeFilter == c.name,
-                                onClick = { filter = if (activeFilter == c.name) null else c.name },
+                                onClick = { filter = if (activeFilter == c.name) null else c.name; vm.clearSelection() },
                                 label = { Text(c.name) },
                             )
                         }
@@ -430,7 +449,8 @@ private fun TaskListScreen(
             }
 
             if (nothingAtAll) {
-                item(key = "empty") {
+                // hasTasks starts as true, so nothing flashes while the database is still being read
+                if (!hasTasks) item(key = "empty") {
                     EmptyState(
                         "Nothing to do yet", "Tap \"New task\" to add your first one.",
                         actionLabel = "Try with sample data", onAction = { vm.loadSampleData() },
@@ -440,11 +460,11 @@ private fun TaskListScreen(
                 item(key = "empty-filter") { EmptyState("Nothing here", "No tasks in this category.") }
             } else if (overdue.isEmpty() && todayTasks.isEmpty() && upcoming.isEmpty()) {
                 item(key = "all-clear") {
-                    EmptyState("All clear", "No open tasks. Enjoy the free time!")
+                    EmptyState("All clear", if (later.isEmpty()) "No open tasks. Enjoy the free time!" else "Nothing due in the next 7 days.")
                 }
             }
 
-            taskSection("Overdue", overdue, today, Overdue, env)
+            taskSection("Overdue", overdue, today, bad, env)
             taskSection("Today", todayTasks, today, null, env)
             taskSection("Upcoming", upcoming, today, null, env)
 
@@ -459,13 +479,15 @@ private fun TaskListScreen(
 
             if (completed.isNotEmpty()) {
                 item(key = "h-Completed") {
-                    CollapsibleHeader("Completed (${completed.size})", showCompleted) { showCompleted = !showCompleted }
+                    val count = if (groups.completed.size >= COMPLETED_SHOWN) "latest ${completed.size}" else "${completed.size}"
+                    CollapsibleHeader("Completed ($count)", showCompleted) { showCompleted = !showCompleted }
                 }
                 if (showCompleted) {
                     taskRows("Completed", completed, today, false, env)
                 }
             }
         }
+        StatusBarScrim(listState.canScrollBackward, Modifier.align(Alignment.TopCenter))
         }
     }
 
@@ -483,7 +505,12 @@ private fun TaskListScreen(
             initialDay = selectedTasks.first().dueDay,
             onPick = { day ->
                 pickingDate = false
-                vm.moveToDay(selectedIds, day, dueLabel(day, today).lowercase(), showOutcome)
+                val label = when (day) {
+                    today -> "today"
+                    today + 1 -> "tomorrow"
+                    else -> LocalDate.ofEpochDay(day).format(DateTimeFormatter.ofPattern("EEE, d MMM"))
+                }
+                vm.moveToDay(selectedIds, day, label, showOutcome)
                 vm.clearSelection()
             },
             onDismiss = { pickingDate = false },
@@ -781,6 +808,7 @@ private fun CollapsibleHeader(title: String, expanded: Boolean, onToggle: () -> 
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlanOfferCard(
     title: String,
@@ -789,6 +817,7 @@ private fun PlanOfferCard(
     loading: Boolean,
     onImport: () -> Unit,
     onLoad: () -> Unit,
+    onNotNow: () -> Unit,
 ) {
     Card(
         shape = RoundedCornerShape(20.dp),
@@ -813,11 +842,12 @@ private fun PlanOfferCard(
                 fontSize = 13.sp,
                 modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onLoad, enabled = !loading) {
                     Text(if (loading) "Loading..." else if (isExample) "Load example" else "Load study plan")
                 }
                 OutlinedButton(onClick = onImport, enabled = !loading) { Text("Import my PDF") }
+                TextButton(onClick = onNotNow, enabled = !loading) { Text("Not now") }
             }
         }
     }
@@ -834,6 +864,14 @@ internal fun dueLabel(dueDay: Long, today: Long): String {
         diff < 7L -> date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
         else -> date.format(DateTimeFormatter.ofPattern("EEE, d MMM"))
     }
+}
+
+/** What a finished task says instead of its deadline. */
+private fun finishedLabel(completedDay: Long?, today: Long): String = when {
+    completedDay == null -> "Completed"
+    completedDay == today -> "Finished today"
+    completedDay == today - 1 -> "Finished yesterday"
+    else -> "Finished " + LocalDate.ofEpochDay(completedDay).format(DateTimeFormatter.ofPattern("EEE, d MMM"))
 }
 
 private val SwipeDoneGreen = Color(0xFF2E9E6B)
@@ -856,10 +894,20 @@ private fun TaskRow(
     val task = item.task
     val latest by rememberUpdatedState(task)
     val latestEnv by rememberUpdatedState(env)
+    // Read by the reorder gesture, which must not restart when a swap changes the list under the finger.
+    val latestSection by rememberUpdatedState(section)
+    val latestItems by rememberUpdatedState(sectionItems)
     val selected = task.id in env.selected
     val swipeOn = !env.selecting && !env.reorderMode && env.drag.dragging == null
 
-    val dismissState = rememberSwipeToDismissBoxState(
+    // Plain remember, not the saveable rememberSwipeToDismissBoxState: the list would restore the swiped-away state
+    // when Undo brings the row back under the same key.
+    val density = LocalDensity.current
+    val threshold = SwipeToDismissBoxDefaults.positionalThreshold
+    val dismissState = remember(density) { SwipeToDismissBoxState(
+        initialValue = SwipeToDismissBoxValue.Settled,
+        density = density,
+        positionalThreshold = threshold,
         confirmValueChange = {
             when (it) {
                 // Swipe left completes, swipe right deletes: the same directions as the Budget app (the user's choice).
@@ -869,7 +917,7 @@ private fun TaskRow(
                 else -> false
             }
         },
-    )
+    ) }
     val select = {
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         env.onSelect(task.id)
@@ -921,12 +969,12 @@ private fun TaskRow(
                 )
                 .then(
                     if (env.reorderMode && reorderable) {
-                        Modifier.pointerInput(task.id, sectionItems) {
+                        Modifier.pointerInput(task.id) {
                             detectDragGesturesAfterLongPress(
-                                onDragStart = { env.drag.start(section, sectionItems, task.id) },
-                                onDrag = { change, amount -> change.consume(); env.drag.drag(amount.y) },
-                                onDragEnd = { env.drag.end() },
-                                onDragCancel = { env.drag.end() },
+                                onDragStart = { latestEnv.drag.start(latestSection, latestItems, task.id) },
+                                onDrag = { change, amount -> change.consume(); latestEnv.drag.drag(amount.y) },
+                                onDragEnd = { latestEnv.drag.end() },
+                                onDragCancel = { latestEnv.drag.end() },
                             )
                         }
                     } else Modifier,
@@ -950,6 +998,8 @@ private fun TaskRow(
                             env.onToggle(task.id, it)
                         },
                         colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.secondary),
+                        // on its own a screen reader would only say "checkbox"
+                        modifier = Modifier.semantics { contentDescription = "Done: ${task.title}" },
                     )
                 }
                 Column(Modifier.weight(1f)) {
@@ -960,14 +1010,14 @@ private fun TaskRow(
                         color = if (task.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                     )
                     val extras = buildList {
-                        add(dueLabel(task.dueDay, today))
+                        add(if (task.done) finishedLabel(task.completedDay, today) else dueLabel(task.dueDay, today))
                         if (task.isPlan && (task.plannedMinutes ?: 0) > 0) add(formatMinutes(task.plannedMinutes!!))
                         task.refList.takeIf { it.isNotEmpty() }?.let { add(it.joinToString(" ")) }
                     }
                     Text(
                         extras.joinToString("  ·  "),
                         fontSize = 12.sp,
-                        color = if (overdue && !task.done) Overdue else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (overdue && !task.done) badColor() else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 item.categoryName?.let {

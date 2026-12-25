@@ -3,6 +3,7 @@ package app.todo
 import app.todo.data.Task
 import app.todo.data.TaskItem
 import app.todo.data.computeStats
+import app.todo.data.doneDueToday
 import app.todo.data.groupTasks
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -25,6 +26,8 @@ class StatsTest {
         assertEquals(2, s.dueToday)
         assertEquals(2, s.doneToday)
         assertEquals(42, s.allTimeDone)
+        // the widget's "X of Y done" leaves out tasks finished today that are due another day
+        assertEquals(1, doneDueToday(tasks, today))
     }
 
     @Test
