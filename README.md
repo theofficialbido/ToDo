@@ -2,7 +2,7 @@
 
 **One calm task list for work, study and long-term goals. Private, offline, and it shows at a glance whether you are on track.**
 
-![Platform](https://img.shields.io/badge/platform-Android-3DDC84) ![Min Android](https://img.shields.io/badge/Android-8.0%2B-blue) ![Version](https://img.shields.io/badge/version-1.5-informational) ![Privacy](https://img.shields.io/badge/accounts-none-brightgreen)
+![Platform](https://img.shields.io/badge/platform-Android-3DDC84) ![Min Android](https://img.shields.io/badge/Android-8.0%2B-blue) ![Version](https://img.shields.io/badge/version-1.6-informational) ![Privacy](https://img.shields.io/badge/accounts-none-brightgreen)
 
 ## Overview
 
