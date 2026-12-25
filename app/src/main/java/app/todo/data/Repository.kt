@@ -39,16 +39,21 @@ class Repository(context: Context) {
     }
 
     /** Returns the new task's id (the screen ignores it; the assistant API reports it back). */
-    suspend fun addTask(title: String, dueDay: Long, existingCategoryId: Long?, newCategory: String): Long {
-        val catId = if (newCategory.isNotBlank()) categoryId(newCategory) else existingCategoryId
-        return db.tasks().insert(Task(title = title.trim(), dueDay = dueDay, categoryId = catId))
-    }
+    suspend fun addTask(title: String, dueDay: Long, existingCategoryId: Long?, newCategory: String): Long =
+        // One transaction: two adds naming the same new category must not both try to create it (the loser got id -1).
+        db.withTransaction {
+            val catId = if (newCategory.isNotBlank()) categoryId(newCategory) else existingCategoryId
+            db.tasks().insert(Task(title = title.trim(), dueDay = dueDay, categoryId = catId))
+        }
 
     suspend fun updateTask(id: Long, title: String, dueDay: Long, existingCategoryId: Long?, newCategory: String) {
-        val task = db.tasks().get(id) ?: return
-        val catId = if (newCategory.isNotBlank()) categoryId(newCategory) else existingCategoryId
-        db.tasks().update(task.copy(title = title.trim(), dueDay = dueDay, categoryId = catId))
-        if (task.dueDay != dueDay) forgetOrder(listOf(id))
+        // One transaction, so a tick arriving from the assistant mid-edit is not overwritten by the stale row.
+        db.withTransaction {
+            val task = db.tasks().get(id) ?: return@withTransaction
+            val catId = if (newCategory.isNotBlank()) categoryId(newCategory) else existingCategoryId
+            db.tasks().update(task.copy(title = title.trim(), dueDay = dueDay, categoryId = catId))
+            if (task.dueDay != dueDay) forgetOrder(listOf(id))
+        }
     }
 
     /** Puts a deleted task back (same id), used by the Undo action. */
