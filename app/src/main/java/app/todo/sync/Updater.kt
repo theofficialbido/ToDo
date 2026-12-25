@@ -172,10 +172,10 @@ object Updater {
                 if (UpdatePrefs.source(context) == UpdateSource.GITHUB) {
                     val url = info?.apkUrl ?: return@withContext "No download is available. Check for updates again."
                     downloadGithub(url, info.apkSize, file, onProgress)
-                    ApkVerifier.verify(context, file)?.let { file.delete(); return@withContext it }
                 } else {
                     SelfUpdater.download(context, file)
                 }
+                ApkVerifier.verify(context, file)?.let { file.delete(); return@withContext it }
             } catch (e: IOException) {
                 return@withContext e.message ?: "Download failed"
             } catch (e: Exception) {

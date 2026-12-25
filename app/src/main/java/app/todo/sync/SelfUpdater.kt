@@ -156,6 +156,11 @@ class SelfUpdateWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 SelfUpdater.failed(ctx, "The laptop sent a file that is not a newer ToDo build.")
                 return@withContext Result.failure()
             }
+            ApkVerifier.verify(ctx, apk)?.let {
+                apk.delete()
+                SelfUpdater.failed(ctx, it)
+                return@withContext Result.failure()
+            }
             SyncPrefs.saveResult(ctx, true, "Installing ToDo ${inputData.getString("name").orEmpty()} from the laptop")
             SelfUpdater.install(ctx, apk)
             Result.success()
