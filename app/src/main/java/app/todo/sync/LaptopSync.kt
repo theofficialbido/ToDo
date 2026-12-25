@@ -1,6 +1,7 @@
 package app.todo.sync
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Build
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -50,12 +51,40 @@ object SyncPrefs {
 
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
+    private const val CODE = "code_sealed"
+    /** Where versions up to 1.5 kept the code as typed. */
+    private const val PLAIN_CODE = "code"
+
+    /**
+     * Writes the code encrypted. Only if this phone's keystore cannot encrypt at all is it kept as typed (in the app's
+     * private storage, which Android backup skips), so that sync keeps working.
+     */
+    private fun putCode(c: Context, e: SharedPreferences.Editor, code: String) {
+        val sealed = runCatching { SecretBox.seal(SecretBox.phoneKey(), code) }.getOrNull()
+        if (sealed == null) e.putString(PLAIN_CODE, code).remove(CODE)
+        else e.putString(CODE, sealed).remove(PLAIN_CODE)
+    }
+
+    private fun readCode(c: Context): String {
+        val p = prefs(c)
+        val plain = p.getString(PLAIN_CODE, null)
+        if (plain != null) {
+            // saved by an earlier version: encrypt it now
+            val e = p.edit()
+            putCode(c, e, plain)
+            e.apply()
+            return plain
+        }
+        val sealed = p.getString(CODE, null) ?: return ""
+        return runCatching { SecretBox.open(SecretBox.phoneKey(), sealed) }.getOrNull().orEmpty()
+    }
+
     fun load(c: Context): SyncSettings = prefs(c).let {
         SyncSettings(
             enabled = it.getBoolean("enabled", false),
             host = it.getString("host", "") ?: "",
             port = it.getInt("port", DEFAULT_PORT).let { p -> if (p == LEGACY_PORT) DEFAULT_PORT else p },
-            code = it.getString("code", "") ?: "",
+            code = readCode(c),
             lastSyncMillis = it.getLong("last", 0L),
             lastStatus = it.getString("status", "") ?: "",
             autoDiscover = it.getBoolean("autoDiscover", true),
@@ -64,8 +93,9 @@ object SyncPrefs {
     }
 
     fun saveConnection(c: Context, enabled: Boolean, host: String, port: Int, code: String) {
-        prefs(c).edit().putBoolean("enabled", enabled).putString("host", host.trim())
-            .putInt("port", port).putString("code", code.trim().uppercase()).apply()
+        val e = prefs(c).edit().putBoolean("enabled", enabled).putString("host", host.trim()).putInt("port", port)
+        putCode(c, e, code.trim().uppercase())
+        e.apply()
     }
 
     fun saveAutoDiscover(c: Context, on: Boolean) {
